@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- common -->
+    <string name="cancel">Cancel</string>
+    <string name="ok">OK</string>
+    <string name="action_continue">Continue</string>
+    <string name="checking">Checking</string>
+    <string name="search_again">Search again</string>
+    <string name="screen_flat">Flat</string>
+    <string name="screen_curved">Curved</string>
+    <string name="power_on">On</string>
+    <string name="power_standby">Rest mode</string>
+    <string name="quality_best">Best</string>
+    <string name="quality_balanced">Balanced</string>
+    <string name="quality_saver">Saver</string>
+
+    <!-- home -->
+    <string name="home_waking">Waking up</string>
+    <string name="home_waking_detail">Connects as soon as the PS5 is on.</string>
+    <string name="home_on_detail">Ready to play.</string>
+    <string name="home_standby_detail">Press to wake the PS5 and connect.</string>
+    <string name="home_offline">Not found</string>
+    <string name="home_offline_detail">Check the PS5\'s power and network connection.</string>
+    <string name="home_checking_detail">Checking the PS5\'s status.</string>
+    <string name="home_quality_best">Best quality</string>
+    <string name="home_play">Play</string>
+    <string name="home_wake_play">Wake and play</string>
+    <string name="home_no_controller">No controller</string>
+    <string name="home_network_good">good</string>
+    <string name="home_network_fair">fair</string>
+    <string name="home_network_poor">unstable</string>
+    <string name="home_network">Network %1$s · %2$d ms</string>
+    <string name="home_screen">Screen %1$.1f m · %2$s</string>
+    <string name="home_disconnected">Connection lost</string>
+    <string name="home_back">Home</string>
+    <string name="home_reconnect">Reconnect</string>
+
+    <!-- settings -->
+    <string name="settings">Settings</string>
+    <string name="settings_quality">Quality</string>
+    <string name="settings_screen">Screen</string>
+    <string name="settings_controller">Controller</string>
+    <string name="settings_ps5">PS5</string>
+    <string name="settings_about">About</string>
+    <string name="quality_best_note">Recommended on 5 GHz Wi-Fi or faster.</string>
+    <string name="quality_balanced_note">Stable on most Wi-Fi.</string>
+    <string name="quality_saver_note">For when your Wi-Fi is unstable.</string>
+    <string name="quality_custom_note">Custom settings.</string>
+    <string name="settings_advanced">Advanced</string>
+    <string name="settings_advanced_footer">If the picture stutters, choose Balanced. Changes apply from the next connection.</string>
+    <string name="settings_resolution">Resolution</string>
+    <string name="settings_frame_rate">Frame rate</string>
+    <string name="settings_bitrate">Bitrate</string>
+    <string name="settings_codec">Codec</string>
+    <string name="settings_vr_screen">VR screen</string>
+    <string name="settings_vr_screen_footer">Puts the screen back where it started, at its first size. Applies from the next session.</string>
+    <string name="settings_current_screen">Current screen</string>
+    <string name="settings_current_screen_value">%1$.1f m wide · %2$s</string>
+    <string name="settings_reset_done">Screen reset</string>
+    <string name="settings_reset">Reset screen position and size</string>
+    <string name="settings_vr_controls">Controls in VR</string>
+    <string name="settings_vr_controls_footer">Use the Touch controllers or your hands. Play games with the DualSense.</string>
+    <string name="control_stick_x">Point at the screen, stick left or right</string>
+    <string name="control_stick_y">Point at the screen, stick up or down</string>
+    <string name="control_grip_move">Hold the grip and move your hand</string>
+    <string name="control_grip_push">Hold the grip, push or pull</string>
+    <string name="control_grip_both">Both grips, spread or bring together</string>
+    <string name="control_trigger">Trigger</string>
+    <string name="control_hand_pinch">Hand: point and pinch</string>
+    <string name="control_hand_move">Hand: pinch the screen and move</string>
+    <string name="control_hand_push">Hand: pinch the screen, push or pull</string>
+    <string name="control_hand_both">Hands: pinch with both, spread or bring together</string>
+    <string name="control_bar_immersive">Immersive in the control bar</string>
+    <string name="control_a">A button</string>
+    <string name="control_b">B button</string>
+    <string name="control_x">X button</string>
+    <string name="control_y">Y button</string>
+    <string name="control_meta">Hold the Meta button</string>
+    <string name="control_size">Size</string>
+    <string name="control_distance">Distance</string>
+    <string name="control_move">Move the screen</string>
+    <string name="control_press_bar">Press the control bar</string>
+    <string name="control_room">Room off · on</string>
+    <string name="control_flat_curved">Flat · Curved</string>
+    <string name="control_immersive">Immersive on · off</string>
+    <string name="control_brightness">Room brightness</string>
+    <string name="control_summon">Bring the screen to where you look</string>
+    <string name="control_recenter">Recenter</string>
+    <string name="settings_connected_controller">Connected controller</string>
+    <string name="settings_controller_footer">To pair a DualSense with Quest, turn it off, then hold the Create and PS buttons together until the light bar blinks.</string>
+    <string name="settings_no_controller">No controller connected</string>
+    <string name="settings_battery">Battery %1$d%%</string>
+    <string name="settings_bluetooth">Open Bluetooth settings</string>
+    <string name="settings_swap_footer">When on, the × button reaches the PS5 as ○, and ○ as ×.</string>
+    <string name="settings_swap">Swap × and ○</string>
+    <string name="settings_name">Name</string>
+    <string name="settings_ip">IP address</string>
+    <string name="settings_console_id">Console ID</string>
+    <string name="settings_unlink_footer">To link again, you\'ll need a new code from the PS5.</string>
+    <string name="settings_unlink">Unlink this PS5</string>
+    <string name="settings_unlink_confirm">Unlink %1$s?</string>
+    <string name="settings_unlink_action">Unlink</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_source">Source code</string>
+    <string name="about_license">Copyright © 2026 RPS contributors, based on chiaki-ng. RPS is free software under the GNU AGPL v3 and comes with no warranty. You may share and change it under that license, which comes with the source code.</string>
+    <string name="about_credits">Built with</string>
+    <string name="about_trademarks">PlayStation, PS5 and DualSense are trademarks of Sony Interactive Entertainment. This app is not affiliated with Sony.</string>
+    <string name="about_engine">Streaming engine</string>
+    <string name="about_openxr">OpenXR loader</string>
+    <string name="about_audio">Audio</string>
+    <string name="about_font">Font</string>
+    <string name="about_photo">PS5 photo</string>
+
+    <!-- onboarding -->
+    <string name="welcome_title">PS5, now on Quest.</string>
+    <string name="welcome_subtitle">Set it up once. After that, one button and you\'re playing.</string>
+    <string name="feature_latency">Instant response</string>
+    <string name="feature_latency_text">Fewer steps for the video means minimal input lag.</string>
+    <string name="feature_screen">As big as you want</string>
+    <string name="feature_screen_text">Grab it to move, resize and curve it. There\'s no size limit.</string>
+    <string name="feature_room">Your room around you</string>
+    <string name="feature_room_text">See your room through passthrough, dim it when you want.</string>
+    <string name="welcome_footnote">Next, you\'ll sign in with your PlayStation account.</string>
+    <string name="signin_error">Couldn\'t confirm the sign-in. Try again.</string>
+    <string name="signin_title">Sign in with PlayStation</string>
+    <string name="signin_text">Linking securely with your PS5 needs a one-time account check. You sign in on Sony\'s own page.</string>
+    <string name="signin_no_password">This app never sees or stores your password</string>
+    <string name="signin_account_id">Only your account ID is kept on this device</string>
+    <string name="signin_unlink">You can unlink anytime in Settings</string>
+    <string name="signin_button">Sign in with Sony</string>
+    <string name="find_searching">Looking for your PS5</string>
+    <string name="find_searching_text">Searching your home network.</string>
+    <string name="find_none">No PS5 found</string>
+    <string name="find_none_text">Make sure the PS5 is on and Remote Play is enabled.</string>
+    <string name="find_tip_remote_play">On the PS5: Settings › System › Remote Play › Enable Remote Play</string>
+    <string name="find_tip_network">PS5 and Quest on the same home network</string>
+    <string name="find_add_ip">Add by IP address</string>
+    <string name="find_found">Found your PS5</string>
+    <string name="find_found_text">This PS5 is on your home network. Continue if it\'s yours.</string>
+    <string name="find_use">Use this PS5</string>
+    <string name="found_local">%1$s · On the same network as this Quest.</string>
+    <string name="found_upstream">%1$s · Found behind an upstream router.\nIt connects with your network as it is.</string>
+    <string name="manual_text">Find the IPv4 address in PS5 Settings › Network › View Connection Status.</string>
+    <string name="manual_add">Add</string>
+    <string name="manual_error">No PS5 answered at this address.</string>
+    <string name="pin_error_no_answer">The PS5 didn\'t answer. Keep its Link Device screen open while you enter the code.</string>
+    <string name="pin_error_refused">The code didn\'t match, or the PS5\'s pairing screen closed. Open Link Device again and enter the new code.</string>
+    <string name="pin_title">Enter the code from your PS5</string>
+    <string name="pin_text">Go to this menu on your PS5 to see an 8-digit code.</string>
+    <string-array name="pin_menu">
+        <item>Settings</item>
+        <item>System</item>
+        <item>Remote Play</item>
+        <item>Link Device</item>
+    </string-array>
+    <string name="pin_linking">Linking with your PS5</string>
+    <string name="pin_hint">Linking starts once all 8 digits are in. Leave the PS5 screen open until then.</string>
+    <string name="pin_help">Don\'t see a code?</string>
+    <string name="pin_help_title">If you don\'t see a code</string>
+    <string name="pin_help_1">On the PS5, go to Settings › System › Remote Play</string>
+    <string name="pin_help_2">Make sure Enable Remote Play is on</string>
+    <string name="pin_help_3">The pairing screen won\'t open while another device uses Remote Play</string>
+    <string name="pin_help_4">Select Link Device to show the 8-digit code</string>
+
+    <!-- VR -->
+    <string name="vr_connecting">Connecting to %1$s</string>
+    <string name="vr_connecting_detail">This usually takes 2 to 3 seconds.</string>
+    <string name="vr_immersive">Immersive</string>
+    <string name="vr_end">End</string>
+    <string name="vr_hint_title">Point at the screen and push the stick</string>
+    <string name="vr_hint_text">Left or right for size, up or down for distance · Pinch to drag, push forward to send it away</string>
+    <string name="vr_hint_ok">Got it</string>
+
+    <!-- stream -->
+    <string name="stream_error_create">Couldn\'t start the stream.</string>
+    <string name="stream_error_login_pin">Your PS5 asks for a login passcode, which RPS can\'t enter yet. Turn off the passcode on the PS5 and try again.</string>
+    <string name="stream_quit_in_use">The PS5 is still closing the last connection, or another device is using Remote Play. Try again in a moment.</string>
+    <string name="stream_quit_refused">Couldn\'t connect to the PS5. Make sure it\'s on and Remote Play is enabled.</string>
+    <string name="stream_quit_crash">Remote Play on the PS5 isn\'t responding. Try restarting the PS5.</string>
+    <string name="stream_quit_version">The PS5 system software may need an update.</string>
+    <string name="stream_quit_shutdown">The PS5 went into rest mode or turned off.</string>
+    <string name="stream_quit_psn">Couldn\'t verify your PlayStation account. Link the PS5 again in Settings.</string>
+    <string name="stream_quit_disconnected">Lost the connection to the PS5. Your Wi-Fi may have dropped for a moment.</string>
+</resources>

@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
+
+// Host check for xr-math.h, not part of the APK:
+// cc -I<openxr include dir> xr-math-test.c -lm && ./a.out
+
+#include "xr-math.h"
+
+#include <assert.h>
+#include <stdio.h>
+
+static int near(float a, float b) { return fabsf(a - b) < 1e-4f; }
+static int vec_near(XrVector3f a, XrVector3f b) { return near(a.x, b.x) && near(a.y, b.y) && near(a.z, b.z); }
+
+int main(void)
+{
+	XrVector3f fwd_axis = { 0, 0, -1 };
+	XrVector3f up = { 0, 1, 0 };
+
+	// looking straight ahead is the identity
+	XrQuaternionf q = quat_look(fwd_axis, up);
+	assert(near(q.w, 1.0f) && near(q.x, 0.0f) && near(q.y, 0.0f) && near(q.z, 0.0f));
+
+	// quat_look turns -Z onto every direction, including straight up/down (lying in bed)
+	XrVector3f dirs[] = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 0, 1 }, { 0.6f, 0, -0.8f }, { 0, 1, 0 }, { 0, -1, 0 } };
+	for(int i = 0; i < 6; i++)
+	{
+		XrVector3f hint = fabsf(dirs[i].y) > 0.9f ? (XrVector3f){ 0, 0, -1 } : up;
+		XrQuaternionf r = quat_look(dirs[i], hint);
+		assert(near(r.x * r.x + r.y * r.y + r.z * r.z + r.w * r.w, 1.0f));
+		assert(vec_near(quat_rotate(r, fwd_axis), vec_norm(dirs[i])));
+	}
+
+	// grabbing: screen = ctrl * (inv(ctrl) * screen) must give the screen back
+	XrPosef ctrl = { quat_look((XrVector3f){ 0.3f, -0.2f, -1 }, up), { 0.2f, -0.3f, -0.4f } };
+	XrPosef screen = { quat_look((XrVector3f){ -0.5f, 0.1f, -1 }, up), { -1, 0.5f, -3 } };
+	XrPosef back = pose_mul(ctrl, pose_mul(pose_inv(ctrl), screen));
+	assert(vec_near(back.position, screen.position));
+	assert(vec_near(quat_rotate(back.orientation, fwd_axis), quat_rotate(screen.orientation, fwd_axis)));
+
+	// pointing at a 2 x 1 quad 3 m ahead: center, upper left area, miss, behind
+	XrPosef quad = { { 0, 0, 0, 1 }, { 0, 0, -3 } };
+	float u, v;
+	XrPosef aim = { { 0, 0, 0, 1 }, { 0, 0, 0 } };
+	assert(ray_hit_quad(aim, quad, 2, 1, &u, &v) && near(u, 0.5f) && near(v, 0.5f));
+	aim.orientation = quat_look((XrVector3f){ -0.5f, 0.25f, -3 }, up);
+	assert(ray_hit_quad(aim, quad, 2, 1, &u, &v) && near(u, 0.25f) && near(v, 0.25f));
+	aim.orientation = quat_look((XrVector3f){ 2, 0, -3 }, up);
+	assert(!ray_hit_quad(aim, quad, 2, 1, &u, &v));
+	aim.orientation = quat_look((XrVector3f){ 0, 0, 1 }, up);
+	assert(!ray_hit_quad(aim, quad, 2, 1, &u, &v));
+
+	// the floor quad lies face up, its image's up running towards the screen, wherever that is
+	XrVector3f out = { 0, 0, 1 };
+	XrVector3f towards[] = { { 0, 0, -1 }, { 1, 0, 0 }, { -0.6f, 0, -0.8f }, { 0, 0, 1 } };
+	for(int i = 0; i < 4; i++)
+	{
+		XrQuaternionf lying = quat_lying(towards[i]);
+		assert(vec_near(quat_rotate(lying, out), up));
+		assert(vec_near(quat_rotate(lying, up), towards[i]));
+	}
+
+	printf("xr-math ok\n");
+	return 0;
+}

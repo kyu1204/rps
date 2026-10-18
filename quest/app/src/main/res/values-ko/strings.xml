@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- common -->
+    <string name="cancel">취소</string>
+    <string name="ok">확인</string>
+    <string name="action_continue">계속</string>
+    <string name="checking">확인하는 중</string>
+    <string name="search_again">다시 찾기</string>
+    <string name="screen_flat">평면</string>
+    <string name="screen_curved">곡면</string>
+    <string name="power_on">켜짐</string>
+    <string name="power_standby">대기 모드</string>
+    <string name="quality_best">최고</string>
+    <string name="quality_balanced">균형</string>
+    <string name="quality_saver">절약</string>
+
+    <!-- home -->
+    <string name="home_waking">깨우는 중</string>
+    <string name="home_waking_detail">PS5가 켜지면 바로 연결합니다.</string>
+    <string name="home_on_detail">바로 플레이할 수 있습니다.</string>
+    <string name="home_standby_detail">누르면 PS5를 깨운 뒤 바로 연결합니다.</string>
+    <string name="home_offline">찾을 수 없음</string>
+    <string name="home_offline_detail">PS5 전원과 네트워크 연결을 확인하세요.</string>
+    <string name="home_checking_detail">PS5 상태를 확인하고 있습니다.</string>
+    <string name="home_quality_best">최고 화질</string>
+    <string name="home_play">플레이</string>
+    <string name="home_wake_play">깨우고 플레이</string>
+    <string name="home_no_controller">컨트롤러 연결 안 됨</string>
+    <string name="home_network_good">좋음</string>
+    <string name="home_network_fair">보통</string>
+    <string name="home_network_poor">불안정</string>
+    <string name="home_network">네트워크 %1$s · %2$dms</string>
+    <string name="home_screen">화면 %1$.1fm · %2$s</string>
+    <string name="home_disconnected">연결이 끊어졌습니다</string>
+    <string name="home_back">홈으로</string>
+    <string name="home_reconnect">다시 연결</string>
+
+    <!-- settings -->
+    <string name="settings">설정</string>
+    <string name="settings_quality">화질</string>
+    <string name="settings_screen">화면</string>
+    <string name="settings_controller">컨트롤러</string>
+    <string name="settings_about">정보</string>
+    <string name="quality_best_note">5GHz 이상 Wi-Fi에서 권장합니다.</string>
+    <string name="quality_balanced_note">대부분의 Wi-Fi에서 안정적입니다.</string>
+    <string name="quality_saver_note">Wi-Fi가 불안정할 때 쓰세요.</string>
+    <string name="quality_custom_note">사용자 지정 설정입니다.</string>
+    <string name="settings_advanced">고급</string>
+    <string name="settings_advanced_footer">끊김이 느껴지면 ‘균형’을 선택하세요. 바꾼 설정은 다음 연결부터 적용됩니다.</string>
+    <string name="settings_resolution">해상도</string>
+    <string name="settings_frame_rate">프레임 레이트</string>
+    <string name="settings_bitrate">비트레이트</string>
+    <string name="settings_codec">코덱</string>
+    <string name="settings_vr_screen">VR 화면</string>
+    <string name="settings_vr_screen_footer">화면을 처음 위치와 크기로 되돌립니다. 다음 플레이부터 적용됩니다.</string>
+    <string name="settings_current_screen">지금 화면</string>
+    <string name="settings_current_screen_value">폭 %1$.1fm · %2$s</string>
+    <string name="settings_reset_done">초기화했습니다</string>
+    <string name="settings_reset">화면 위치와 크기 초기화</string>
+    <string name="settings_vr_controls">VR 안에서 조작하기</string>
+    <string name="settings_vr_controls_footer">Touch 컨트롤러나 손으로 조작합니다. 게임은 DualSense로 하면 됩니다.</string>
+    <string name="control_stick_x">화면을 가리키고 스틱 좌우</string>
+    <string name="control_stick_y">화면을 가리키고 스틱 위아래</string>
+    <string name="control_grip_move">그립을 잡고 손 움직이기</string>
+    <string name="control_grip_push">그립을 잡은 채 앞으로 밀기 · 당기기</string>
+    <string name="control_grip_both">양손 그립을 벌리기 · 모으기</string>
+    <string name="control_trigger">트리거</string>
+    <string name="control_hand_pinch">손: 가리키고 엄지와 검지로 집기</string>
+    <string name="control_hand_move">손: 화면을 집은 채 움직이기</string>
+    <string name="control_hand_push">손: 화면을 집은 채 앞으로 밀기 · 당기기</string>
+    <string name="control_hand_both">손: 양손으로 집고 벌리기 · 모으기</string>
+    <string name="control_bar_immersive">컨트롤 바의 몰입</string>
+    <string name="control_a">A 버튼</string>
+    <string name="control_b">B 버튼</string>
+    <string name="control_x">X 버튼</string>
+    <string name="control_y">Y 버튼</string>
+    <string name="control_meta">Meta 버튼 길게</string>
+    <string name="control_size">크기</string>
+    <string name="control_distance">거리</string>
+    <string name="control_move">화면 옮기기</string>
+    <string name="control_press_bar">컨트롤 바 누르기</string>
+    <string name="control_room">주변 끄기 · 켜기</string>
+    <string name="control_flat_curved">평면 · 곡면</string>
+    <string name="control_immersive">몰입 켜기 · 끄기</string>
+    <string name="control_brightness">방 밝기</string>
+    <string name="control_summon">보는 방향으로 화면 부르기</string>
+    <string name="control_recenter">정면 다시 맞추기</string>
+    <string name="settings_connected_controller">연결된 컨트롤러</string>
+    <string name="settings_controller_footer">DualSense를 Quest에 연결하려면 전원이 꺼진 상태에서 Create 버튼과 PS 버튼을 라이트바가 깜빡일 때까지 함께 누르세요.</string>
+    <string name="settings_no_controller">연결된 컨트롤러 없음</string>
+    <string name="settings_battery">배터리 %1$d%%</string>
+    <string name="settings_bluetooth">블루투스 설정 열기</string>
+    <string name="settings_swap_footer">켜면 × 버튼이 PS5에 ○로, ○ 버튼이 ×로 전달됩니다.</string>
+    <string name="settings_swap">× 와 ○ 바꾸기</string>
+    <string name="settings_name">이름</string>
+    <string name="settings_ip">IP 주소</string>
+    <string name="settings_console_id">기기 ID</string>
+    <string name="settings_unlink_footer">다시 연결하려면 PS5에 나오는 코드를 새로 입력해야 합니다.</string>
+    <string name="settings_unlink">이 PS5와 연결 해제</string>
+    <string name="settings_unlink_confirm">%1$s와 연결을 해제할까요?</string>
+    <string name="settings_unlink_action">연결 해제</string>
+    <string name="about_version">버전 %1$s</string>
+    <string name="about_source">소스 코드</string>
+    <string name="about_license">Copyright © 2026 RPS contributors, chiaki-ng 기반. RPS는 GNU AGPL v3를 따르는 자유 소프트웨어이며 어떠한 보증도 하지 않습니다. 이 라이선스에 따라 누구나 공유하고 고칠 수 있고, 라이선스 전문은 소스 코드에 있습니다.</string>
+    <string name="about_credits">만든 재료</string>
+    <string name="about_trademarks">PlayStation, PS5, DualSense는 Sony Interactive Entertainment의 상표입니다. 이 앱은 Sony와 관련이 없습니다.</string>
+    <string name="about_engine">스트리밍 엔진</string>
+    <string name="about_openxr">OpenXR 로더</string>
+    <string name="about_audio">오디오</string>
+    <string name="about_font">글꼴</string>
+    <string name="about_photo">PS5 사진</string>
+
+    <!-- onboarding -->
+    <string name="welcome_title">PS5, 이제 Quest에서.</string>
+    <string name="welcome_subtitle">설정은 한 번만. 그다음부터는 버튼 하나로 바로 플레이합니다.</string>
+    <string name="feature_latency">누르는 순간 반응</string>
+    <string name="feature_latency_text">영상이 거치는 단계를 줄여서 입력 지연을 최소로 만들었습니다.</string>
+    <string name="feature_screen">원하는 만큼 큰 화면</string>
+    <string name="feature_screen_text">손으로 잡아서 옮기고, 키우고, 휘어 보세요. 크기 제한이 없습니다.</string>
+    <string name="feature_room">내 방을 보면서</string>
+    <string name="feature_room_text">패스스루로 주변을 그대로 보면서, 원할 때만 방을 어둡게 합니다.</string>
+    <string name="welcome_footnote">다음 단계에서 PlayStation 계정으로 로그인합니다.</string>
+    <string name="signin_error">로그인을 확인하지 못했습니다. 다시 시도하세요.</string>
+    <string name="signin_title">PlayStation 계정으로 로그인</string>
+    <string name="signin_text">PS5와 안전하게 연결하려면 계정 확인이 한 번 필요합니다. 로그인은 Sony 페이지에서 진행됩니다.</string>
+    <string name="signin_no_password">비밀번호는 이 앱이 보거나 저장하지 않습니다</string>
+    <string name="signin_account_id">계정 ID 하나만 이 기기에 저장됩니다</string>
+    <string name="signin_unlink">설정에서 언제든 연결을 해제할 수 있습니다</string>
+    <string name="signin_button">Sony에서 로그인</string>
+    <string name="find_searching">PS5를 찾는 중</string>
+    <string name="find_searching_text">집 네트워크에 있는 PS5를 찾고 있습니다.</string>
+    <string name="find_none">PS5를 찾지 못했습니다</string>
+    <string name="find_none_text">PS5가 켜져 있는지, 리모트 플레이가 켜져 있는지 확인하세요.</string>
+    <string name="find_tip_remote_play">PS5 설정 › 시스템 › 리모트 플레이에서 리모트 플레이 활성화</string>
+    <string name="find_tip_network">PS5와 Quest가 같은 집 인터넷에 연결</string>
+    <string name="find_add_ip">IP 주소로 추가</string>
+    <string name="find_found">PS5를 찾았습니다</string>
+    <string name="find_found_text">집 네트워크에서 찾은 PS5입니다. 맞다면 계속하세요.</string>
+    <string name="find_use">이 PS5 사용</string>
+    <string name="found_local">%1$s · 이 Quest와 같은 네트워크에 있습니다.</string>
+    <string name="found_upstream">%1$s · 상위 공유기에서 찾았습니다.\n지금 네트워크 구성 그대로 연결할 수 있습니다.</string>
+    <string name="manual_text">PS5 설정 › 네트워크 › 연결 상태 보기에서 IPv4 주소를 확인하세요.</string>
+    <string name="manual_add">추가</string>
+    <string name="manual_error">이 주소에서 PS5가 응답하지 않습니다.</string>
+    <string name="pin_error_no_answer">PS5가 응답하지 않았습니다. PS5의 기기 페어링하기 화면을 켜 둔 채로 코드를 입력하세요.</string>
+    <string name="pin_error_refused">코드가 맞지 않거나 PS5의 페어링 화면이 닫혔습니다. 기기 페어링하기를 다시 열고 새 코드를 입력하세요.</string>
+    <string name="pin_title">PS5 화면의 코드를 입력하세요</string>
+    <string name="pin_text">PS5에서 아래 메뉴로 이동하면 8자리 코드가 나타납니다.</string>
+    <string-array name="pin_menu">
+        <item>설정</item>
+        <item>시스템</item>
+        <item>리모트 플레이</item>
+        <item>기기 페어링하기</item>
+    </string-array>
+    <string name="pin_linking">PS5와 연결하는 중</string>
+    <string name="pin_hint">8자리를 모두 입력하면 자동으로 연결됩니다. 그동안 PS5 화면은 그대로 두세요.</string>
+    <string name="pin_help">코드가 보이지 않나요?</string>
+    <string name="pin_help_title">코드가 보이지 않을 때</string>
+    <string name="pin_help_1">PS5에서 설정 › 시스템 › 리모트 플레이로 이동</string>
+    <string name="pin_help_2">리모트 플레이 활성화가 켜져 있는지 확인</string>
+    <string name="pin_help_3">다른 기기에서 리모트 플레이 중이면 페어링 화면이 열리지 않습니다</string>
+    <string name="pin_help_4">기기 페어링하기를 선택하면 8자리 코드가 나타납니다</string>
+
+    <!-- VR -->
+    <string name="vr_connecting">%1$s에 연결하는 중</string>
+    <string name="vr_connecting_detail">보통 2~3초면 됩니다.</string>
+    <string name="vr_immersive">몰입</string>
+    <string name="vr_end">끝내기</string>
+    <string name="vr_hint_title">화면을 가리키고 스틱을 밀어 보세요</string>
+    <string name="vr_hint_text">좌우는 크기, 위아래는 거리 · 집어서 끌고, 집은 채 앞으로 밀면 멀어집니다</string>
+    <string name="vr_hint_ok">알겠어요</string>
+
+    <!-- stream -->
+    <string name="stream_error_create">스트림을 시작하지 못했습니다.</string>
+    <string name="stream_error_login_pin">PS5에 로그인 비밀번호가 설정되어 있어 연결할 수 없습니다. PS5에서 비밀번호를 끄고 다시 시도하세요.</string>
+    <string name="stream_quit_in_use">PS5가 이전 연결을 아직 닫는 중이거나 다른 기기에서 리모트 플레이 중입니다. 잠시 후 다시 시도하세요.</string>
+    <string name="stream_quit_refused">PS5에 연결하지 못했습니다. PS5가 켜져 있고 리모트 플레이가 켜져 있는지 확인하세요.</string>
+    <string name="stream_quit_crash">PS5의 리모트 플레이가 응답하지 않습니다. PS5를 다시 시작해 보세요.</string>
+    <string name="stream_quit_version">PS5 시스템 소프트웨어를 업데이트해야 할 수 있습니다.</string>
+    <string name="stream_quit_shutdown">PS5가 대기 모드로 들어갔거나 꺼졌습니다.</string>
+    <string name="stream_quit_psn">PlayStation 계정을 확인하지 못했습니다. 설정에서 PS5 연결을 다시 해 주세요.</string>
+    <string name="stream_quit_disconnected">PS5와의 연결이 끊어졌습니다. Wi-Fi가 잠시 불안정했을 수 있습니다.</string>
+</resources>

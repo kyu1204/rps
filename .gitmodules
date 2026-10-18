@@ -1,0 +1,12 @@
+[submodule "chiaki-ng/third-party/nanopb"]
+	path = chiaki-ng/third-party/nanopb
+	url = https://github.com/nanopb/nanopb.git
+[submodule "chiaki-ng/third-party/jerasure"]
+	path = chiaki-ng/third-party/jerasure
+	url = https://github.com/streetpea/jerasure.git
+[submodule "chiaki-ng/third-party/gf-complete"]
+	path = chiaki-ng/third-party/gf-complete
+	url = https://github.com/streetpea/gf-complete.git
+[submodule "chiaki-ng/third-party/curl"]
+	path = chiaki-ng/third-party/curl
+	url = https://github.com/curl/curl.git

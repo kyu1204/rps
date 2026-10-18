@@ -1,0 +1,129 @@
+package app.rps
+
+import android.content.Context
+import android.util.Base64
+import com.metallic.chiaki.lib.Codec
+import com.metallic.chiaki.lib.ConnectInfo
+import com.metallic.chiaki.lib.ConnectVideoProfile
+import com.metallic.chiaki.lib.RegistHost
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+/** The one PS5 this app is linked to */
+class Console(
+	val name: String,
+	val host: String,
+	val hostId: String,
+	val registKey: ByteArray,
+	val rpKey: ByteArray
+)
+
+enum class Quality(val width: Int, val height: Int, val fps: Int, val bitrate: Int)
+{
+	BEST(1920, 1080, 60, 50000),
+	BALANCED(1920, 1080, 60, 30000),
+	SAVER(1280, 720, 60, 15000)
+}
+
+/** What the VR screen looks like, written by xr.c (struct Screen) */
+class ScreenState(val width: Float, val curved: Boolean)
+
+class Store(context: Context)
+{
+	private val prefs = context.getSharedPreferences("rps", Context.MODE_PRIVATE)
+	private val screenFile = File(context.filesDir, "xr_screen.bin")
+
+	var accountId: String?
+		get() = prefs.getString("account_id", null)
+		set(value) = prefs.edit().putString("account_id", value).apply()
+
+	var console: Console?
+		get()
+		{
+			val host = prefs.getString("console_host", null) ?: return null
+			return Console(
+				name = prefs.getString("console_name", null) ?: "PS5",
+				host = host,
+				hostId = prefs.getString("console_host_id", null) ?: "",
+				registKey = Base64.decode(prefs.getString("console_regist_key", ""), Base64.NO_WRAP),
+				rpKey = Base64.decode(prefs.getString("console_rp_key", ""), Base64.NO_WRAP))
+		}
+		set(value)
+		{
+			prefs.edit().apply {
+				if(value == null)
+					listOf("console_name", "console_host", "console_host_id", "console_regist_key", "console_rp_key").forEach { remove(it) }
+				else
+				{
+					putString("console_name", value.name)
+					putString("console_host", value.host)
+					putString("console_host_id", value.hostId)
+					putString("console_regist_key", Base64.encodeToString(value.registKey, Base64.NO_WRAP))
+					putString("console_rp_key", Base64.encodeToString(value.rpKey, Base64.NO_WRAP))
+				}
+			}.apply()
+		}
+
+	fun link(found: Discovery.Found, host: RegistHost)
+	{
+		console = Console(host.serverNickname.ifEmpty { found.name }, found.ip, found.hostId, host.rpRegistKey, host.rpKey)
+	}
+
+	/** null when the advanced values don't match a preset */
+	val quality: Quality?
+		get() = Quality.entries.firstOrNull { it.height == height && it.fps == fps && it.bitrate == bitrate } ?.takeIf { hevc }
+
+	fun applyQuality(quality: Quality)
+	{
+		height = quality.height
+		fps = quality.fps
+		bitrate = quality.bitrate
+		hevc = true
+	}
+
+	var height: Int
+		get() = prefs.getInt("height", Quality.BEST.height)
+		set(value) = prefs.edit().putInt("height", value).apply()
+
+	var fps: Int
+		get() = prefs.getInt("fps", Quality.BEST.fps)
+		set(value) = prefs.edit().putInt("fps", value).apply()
+
+	/** kbit/s */
+	var bitrate: Int
+		get() = prefs.getInt("bitrate", Quality.BEST.bitrate)
+		set(value) = prefs.edit().putInt("bitrate", value).apply()
+
+	var hevc: Boolean
+		get() = prefs.getBoolean("hevc", true)
+		set(value) = prefs.edit().putBoolean("hevc", value).apply()
+
+	var vrHintShown: Boolean
+		get() = prefs.getBoolean("vr_hint_shown", false)
+		set(value) = prefs.edit().putBoolean("vr_hint_shown", value).apply()
+
+	var swapCrossCircle: Boolean
+		get() = prefs.getBoolean("swap_cross_circle", false)
+		set(value) = prefs.edit().putBoolean("swap_cross_circle", value).apply()
+
+	val screen: ScreenState
+		get()
+		{
+			val bytes = try { screenFile.readBytes() } catch(e: Exception) { null }
+			// magic u32, XrPosef (7 floats), float width, bool curved
+			if(bytes == null || bytes.size < 37)
+				return ScreenState(4.0f, false)
+			val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+			return ScreenState(buffer.getFloat(32), bytes[36].toInt() != 0)
+		}
+
+	fun resetScreen() = screenFile.delete()
+
+	fun connectInfo(console: Console): ConnectInfo
+	{
+		val width = when(height) { 1080 -> 1920; 720 -> 1280; else -> 960 }
+		val video = ConnectVideoProfile(width, height, fps, bitrate, if(hevc) Codec.CODEC_H265 else Codec.CODEC_H264)
+		return ConnectInfo(true, console.host, console.registKey, console.rpKey, video)
+	}
+}
