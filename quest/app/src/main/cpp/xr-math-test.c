@@ -37,6 +37,20 @@ int main(void)
 	assert(vec_near(back.position, screen.position));
 	assert(vec_near(quat_rotate(back.orientation, fwd_axis), quat_rotate(screen.orientation, fwd_axis)));
 
+	// a placed or dragged screen faces the head without tilting sideways, whatever the head does
+	XrQuaternionf tilted = quat_look((XrVector3f){ 0.3f, 0.2f, -1 }, (XrVector3f){ 0.5f, 1, 0 });
+	XrVector3f at[] = { { 1, 0.5f, -2 }, { -3, -1, -1 }, { 0, 0.3f, 4 } };
+	for(int i = 0; i < 3; i++)
+	{
+		XrQuaternionf f = quat_facing(at[i], tilted);
+		assert(near(quat_rotate(f, (XrVector3f){ 1, 0, 0 }).y, 0.0f));
+		assert(vec_near(quat_rotate(f, fwd_axis), vec_norm(at[i])));
+	}
+	// above you (lying in bed) it keeps the head's up instead
+	XrQuaternionf lying = quat_look((XrVector3f){ 0, 1, 0 }, (XrVector3f){ 0, 0, -1 });
+	XrQuaternionf overhead = quat_facing((XrVector3f){ 0, 3, -0.1f }, lying);
+	assert(vec_near(quat_rotate(overhead, fwd_axis), vec_norm((XrVector3f){ 0, 3, -0.1f })));
+
 	// pointing at a 2 x 1 quad 3 m ahead: center, upper left area, miss, behind
 	XrPosef quad = { { 0, 0, 0, 1 }, { 0, 0, -3 } };
 	float u, v;

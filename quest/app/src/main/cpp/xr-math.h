@@ -88,6 +88,14 @@ static inline XrQuaternionf quat_lying(XrVector3f fwd)
 	return quat_mul((XrQuaternionf){ 0, sinf(0.5f * yaw), 0, cosf(0.5f * yaw) }, (XrQuaternionf){ -0.70710678f, 0, 0, 0.70710678f });
 }
 
+// A screen at fwd from the head, upright and facing it; looking (almost) straight up or down, e.g. lying in bed,
+// upright relative to the head instead
+static inline XrQuaternionf quat_facing(XrVector3f fwd, XrQuaternionf head)
+{
+	XrVector3f up = fabsf(vec_norm(fwd).y) > 0.9f ? quat_rotate(head, (XrVector3f){ 0, 1, 0 }) : (XrVector3f){ 0, 1, 0 };
+	return quat_look(fwd, up);
+}
+
 // Where a controller ray (along -Z of aim) hits a w x h quad: u right, v down, both 0..1 on the quad
 static inline bool ray_hit_quad(XrPosef aim, XrPosef quad, float w, float h, float *u, float *v)
 {

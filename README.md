@@ -4,6 +4,8 @@
 
 [한국어](README.ko.md)
 
+![A PS5 game on a big screen in the immersive room, captured on a Quest 3](docs/vr.jpg)
+
 ![Home screen](docs/home.jpg)
 
 ![Control bar in VR](docs/control-bar.png)

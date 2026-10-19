@@ -9,12 +9,13 @@
 #include <string.h>
 
 #define HAPTICS_FRAMES_PER_RUMBLE 3 // 10 ms frames, one motor update every 30 ms
-#define HAPTICS_MIN_STRENGTH 100
+#define HAPTICS_MIN_STRENGTH 768 // the faint texture games keep playing (wind, steps) is only a constant buzz on motors
+#define HAPTICS_GAIN 5 // motors need far more than voice coils: at 1x a hit in Horizon Forbidden West is ~22/255
 
 /**
  * PS5 haptics are audio for the DualSense's voice coils (3 kHz stereo PCM, 10 ms per frame). Android can't play that on
- * a Bluetooth DualSense, so like chiaki-ng's rumble haptics the loudness becomes motor strength: mean |sample| per frame,
- * averaged over 30 ms.
+ * a Bluetooth DualSense, so like chiaki-ng's rumble haptics (at "Very strong") the loudness becomes motor strength:
+ * mean |sample| per frame, averaged over 30 ms.
  */
 typedef struct haptics_rumble_t
 {
@@ -39,18 +40,20 @@ static inline bool haptics_rumble_frame(HapticsRumble *h, const uint8_t *buf, si
 		sum_right += (uint32_t)abs(right) * 2;
 	}
 	uint32_t strength = (sum_left > sum_right ? sum_left : sum_right) / samples;
-	h->sum += strength > HAPTICS_MIN_STRENGTH ? (strength > 0xffff ? 0xffff : strength) : 0;
+	h->sum += strength > 0xffff ? 0xffff : strength;
 	if(++h->frames < HAPTICS_FRAMES_PER_RUMBLE)
 		return false;
 	strength = h->sum / HAPTICS_FRAMES_PER_RUMBLE;
 	h->sum = 0;
 	h->frames = 0;
+	if(strength < HAPTICS_MIN_STRENGTH)
+		strength = 0;
 	// silence after silence leaves the motors alone, the first silence stops them
 	if(!strength && !h->on)
 		return false;
 	h->on = strength > 0;
-	// motors don't move below ~2/255, a felt minimum like chiaki-ng's
-	*level = strength ? (strength >> 8 < 2 ? 2 : (uint8_t)(strength >> 8)) : 0;
+	strength = strength * HAPTICS_GAIN >> 8;
+	*level = strength > 255 ? 255 : (uint8_t)strength;
 	return true;
 }
 

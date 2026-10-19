@@ -4,6 +4,8 @@
 
 [English](README.md)
 
+![몰입 모드에서 큰 화면으로 띄운 PS5 게임, Quest 3에서 캡처](docs/vr-ko.jpg)
+
 ![홈 화면](docs/home.jpg)
 
 ## 기능

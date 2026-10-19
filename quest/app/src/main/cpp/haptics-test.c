@@ -29,11 +29,11 @@ static int push(HapticsRumble *h, const uint8_t *buf, int frames, uint8_t *level
 int main(void)
 {
 	HapticsRumble h = { 0 };
-	uint8_t silent[120], loud[120], faint[120], quiet[120], level = 99;
+	uint8_t silent[120], loud[120], faint[120], hit[120], level = 99;
 	fill(silent, 0, 0);
 	fill(loud, 32767, -32768);
-	fill(faint, 40, -40); // 80 after doubling, under the threshold
-	fill(quiet, 0, 200); // 400: real but below a felt level
+	fill(faint, 0, 300); // 600 after doubling: the background texture, under the threshold
+	fill(hit, 0, 1000); // 2000: a hit, 7/255 at 1x
 
 	// silence never touches the motors
 	assert(push(&h, silent, 9, &level) == 0);
@@ -43,11 +43,11 @@ int main(void)
 	// noise under the threshold is silence: the motors get one stop, then nothing
 	assert(push(&h, faint, 3, &level) == 1 && level == 0);
 	assert(push(&h, faint, 6, &level) == 0);
-	// a quiet buzz still moves the motors a little
-	assert(push(&h, quiet, 3, &level) == 1 && level == 2);
-	// one loud frame in three counts a third
-	push(&h, loud, 1, &level);
-	assert(push(&h, silent, 2, &level) == 1 && level == 85);
+	// a hit gets the gain
+	assert(push(&h, hit, 3, &level) == 1 && level == 39);
+	// one hit frame in three counts a third, under the threshold: the motors stop
+	push(&h, hit, 1, &level);
+	assert(push(&h, silent, 2, &level) == 1 && level == 0);
 	// an odd sized frame is ignored
 	assert(!haptics_rumble_frame(&h, loud, 2, &level));
 

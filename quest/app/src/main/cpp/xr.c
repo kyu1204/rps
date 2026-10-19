@@ -57,11 +57,9 @@
 #define GLOW_TEX 256 // the light the screen casts on the floor
 #define GLOW_LEVEL 0.16f // its brightness at the middle
 #define SEATED_FLOOR -1.2f // below the LOCAL origin (your head when the app started) without a guardian floor
-#define SCREEN_MIN_DIST 0.8f // from your head: closer the compositor fades a see-through disc out of the middle of the screen
+#define SCREEN_MIN_DIST 0.8f // from your head: closer is hard on the eyes, and a pull would bring it through your head
 #define GRAB_DEPTH_GAIN 3.66f // e-folds per meter the holding hand moves away from the head: 30 cm sends the screen 3x as far
 #define CYLINDER_MAX_ANGLE 2.6f // ~150 deg, wider screens get a larger radius instead
-// ponytail: Quest 3 panel center, per-device value if this ever runs on another headset
-#define DISPLAY_PPD 25.0f
 
 #define UI_WIDTH 1800 // px of the UI surface, laid out at 2x as 900 x 225 dp
 #define UI_HEIGHT 450
@@ -501,10 +499,8 @@ static void screen_summon(XrTime time)
 	if(!locate(xr.view_space, time, &head))
 		return;
 	XrVector3f fwd = quat_rotate(head.orientation, (XrVector3f){ 0, 0, -1 });
-	// looking (almost) straight up or down, e.g. lying in bed: keep the screen upright relative to the head
-	XrVector3f up = fabsf(fwd.y) > 0.9f ? quat_rotate(head.orientation, (XrVector3f){ 0, 1, 0 }) : (XrVector3f){ 0, 1, 0 };
 	float dist = clampf(vec_len(vec_sub(xr.screen.pose.position, head.position)), DIST_MIN, DIST_MAX);
-	xr.screen.pose = (XrPosef){ quat_look(fwd, up), vec_add(head.position, vec_scale(fwd, dist)) };
+	xr.screen.pose = (XrPosef){ quat_facing(fwd, head.orientation), vec_add(head.position, vec_scale(fwd, dist)) };
 }
 
 static float screen_height(void) { return xr.screen.width * xr.video_height / xr.video_width; }
@@ -741,6 +737,10 @@ static void input_update(XrTime time, float dt)
 		changed = true;
 	xr.adjusting = adjusting;
 
+	// the hand only moves a held screen: it stays upright and turns to face you, a turned wrist doesn't tilt it
+	if(xr.grab_hand >= 0 && head_ok)
+		xr.screen.pose.orientation = quat_facing(vec_sub(xr.screen.pose.position, head.position), head.orientation);
+
 	// pulled in by a hand or the stick, the screen stops at SCREEN_MIN_DIST; a grab keeps holding it from there
 	if(head_ok)
 	{
@@ -763,15 +763,6 @@ static void input_update(XrTime time, float dt)
 
 	if(changed)
 		screen_changed();
-}
-
-static XrCompositionLayerSettingsFlagsFB screen_filter(float width, float dist)
-{
-	// video texels per degree vs display pixels per degree: magnified -> sharpen, minified -> supersample
-	float degrees = 2.0f * atanf(0.5f * width / fmaxf(dist, 0.01f)) * (180.0f / (float)M_PI);
-	return (float)xr.video_width / degrees > DISPLAY_PPD
-		? XR_COMPOSITION_LAYER_SETTINGS_QUALITY_SUPER_SAMPLING_BIT_FB
-		: XR_COMPOSITION_LAYER_SETTINGS_QUALITY_SHARPENING_BIT_FB;
 }
 
 static void session_begin(void)
@@ -1009,8 +1000,8 @@ static void frame(void)
 	float height = screen_height();
 
 	// layer extension chains, built back to front
-	XrCompositionLayerSettingsFB settings = { XR_TYPE_COMPOSITION_LAYER_SETTINGS_FB, NULL,
-		screen_filter(xr.screen.width, vec_len(vec_sub(xr.screen.pose.position, head.position))) };
+	// supersampling only: the compositor sharpens just a disc in the middle of the view, a translucent circle on a big screen
+	XrCompositionLayerSettingsFB settings = { XR_TYPE_COMPOSITION_LAYER_SETTINGS_FB, NULL, XR_COMPOSITION_LAYER_SETTINGS_QUALITY_SUPER_SAMPLING_BIT_FB };
 	// decoded frames and views have their origin top left, the compositor samples them bottom left
 	XrCompositionLayerImageLayoutFB layout = { XR_TYPE_COMPOSITION_LAYER_IMAGE_LAYOUT_FB, NULL, XR_COMPOSITION_LAYER_IMAGE_LAYOUT_VERTICAL_FLIP_BIT_FB };
 	const void *screen_next = NULL;
