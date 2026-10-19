@@ -78,7 +78,7 @@ cd rps/quest
 ./gradlew assembleRelease
 ```
 
-Needs the Android SDK (compile SDK 37), NDK 28.2 and CMake 3.22.1. Release builds are signed with the debug key unless you add your own signing config.
+Needs the Android SDK (compile SDK 37), NDK 28.2 and CMake 3.22.1. Builds are signed with your debug key, or with your own key when `~/.gradle/gradle.properties` sets `rps.signing.storeFile` and `rps.signing.password` (key alias `rps`).
 
 ## FAQ
 

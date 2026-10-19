@@ -17,7 +17,7 @@ android {
 		minSdk = 34 // Quest 3 / 3S run Horizon OS on Android 14
 		targetSdk = 34
 		versionCode = 1
-		versionName = "1.0"
+		versionName = "0.1.0"
 		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 		ndk { abiFilters += "arm64-v8a" }
 		externalNativeBuild {
@@ -54,10 +54,27 @@ android {
 		}
 	}
 
+	signingConfigs {
+		// the release key, only where ~/.gradle/gradle.properties names it; everyone else signs with their debug key
+		providers.gradleProperty("rps.signing.storeFile").orNull?.let { path ->
+			create("rps") {
+				storeFile = file(path)
+				storePassword = providers.gradleProperty("rps.signing.password").get()
+				keyAlias = "rps"
+				keyPassword = storePassword
+			}
+		}
+	}
+
 	buildTypes {
+		// debug builds too, so one replaces the installed other without losing the sign-in and the PS5 link
+		val key = signingConfigs.findByName("rps") ?: signingConfigs.getByName("debug")
+		debug {
+			signingConfig = key
+		}
 		release {
 			isMinifyEnabled = false
-			signingConfig = signingConfigs.getByName("debug")
+			signingConfig = key
 		}
 	}
 

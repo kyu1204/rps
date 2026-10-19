@@ -72,7 +72,7 @@ cd rps/quest
 ./gradlew assembleRelease
 ```
 
-Android SDK(compile SDK 37), NDK 28.2, CMake 3.22.1이 필요합니다. 서명 설정을 따로 넣지 않으면 release 빌드도 디버그 키로 서명합니다.
+Android SDK(compile SDK 37), NDK 28.2, CMake 3.22.1이 필요합니다. 빌드는 디버그 키로 서명하고, `~/.gradle/gradle.properties`에 `rps.signing.storeFile`과 `rps.signing.password`(키 별칭 `rps`)가 있으면 그 키로 서명합니다.
 
 ## 자주 묻는 질문
 
