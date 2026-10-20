@@ -30,7 +30,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -71,7 +76,30 @@ fun SettingsScreen(store: Store, onBack: () -> Unit, onUnlinked: () -> Unit)
 			Section.entries.forEach { SidebarItem(it, it == section) { section = it } }
 		}
 
-		Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 34.dp, vertical = 26.dp))
+		val scroll = rememberScrollState()
+		Column(
+			Modifier
+				.weight(1f)
+				.fillMaxHeight()
+				.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+				.drawWithContent {
+					// what goes on past an edge fades out before it, instead of being cut through a row
+					drawContent()
+					val fade = 48.dp.toPx()
+					val top = 1f - (scroll.value / fade).coerceIn(0f, 1f)
+					val bottom = 1f - ((scroll.maxValue - scroll.value) / fade).coerceIn(0f, 1f)
+					val edge = 8.dp.toPx() / size.height
+					val inner = edge + fade / size.height
+					drawRect(Brush.verticalGradient(
+						0f to Color.Black.copy(alpha = top),
+						edge to Color.Black.copy(alpha = top),
+						inner to Color.Black,
+						1f - inner to Color.Black,
+						1f - edge to Color.Black.copy(alpha = bottom),
+						1f to Color.Black.copy(alpha = bottom)), blendMode = BlendMode.DstIn)
+				}
+				.verticalScroll(scroll)
+				.padding(horizontal = 34.dp, vertical = 26.dp))
 		{
 			Text(stringResource(section.title), Type.title1.copy(fontSize = 40.sp, lineHeight = 46.sp))
 			when(section)
