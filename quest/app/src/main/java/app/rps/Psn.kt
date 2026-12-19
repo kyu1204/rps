@@ -9,6 +9,7 @@ import java.net.URL
 import java.net.URLEncoder
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.Locale
 
 /** PSN sign-in for the account id the PS5 registration needs, same flow as chiaki-ng's psn-account-id.py */
 object Psn
@@ -19,10 +20,16 @@ object Psn
 	private const val TOKEN_URL = "https://auth.api.sonyentertainmentnetwork.com/2.0/oauth/token"
 	const val REDIRECT_URL = "https://remoteplay.dl.playstation.net/remoteplay/redirect"
 
-	const val LOGIN_URL = "https://auth.api.sonyentertainmentnetwork.com/2.0/oauth/authorize" +
-		"?service_entity=urn:service-entity:psn&response_type=code&client_id=$CLIENT_ID" +
-		"&redirect_uri=$REDIRECT_URL&scope=psn:clientapp&request_locale=ko_KR&ui=pr&service_logo=ps" +
-		"&layout_type=popup&smcid=remoteplay&prompt=always&PlatformPrivacyWs1=minimal&"
+	/** Sony's sign-in page in the headset's language */
+	val loginUrl: String
+		get()
+		{
+			val locale = Locale.getDefault().let { if(it.language.isEmpty() || it.country.isEmpty()) "en_US" else "${it.language}_${it.country}" }
+			return "https://auth.api.sonyentertainmentnetwork.com/2.0/oauth/authorize" +
+				"?service_entity=urn:service-entity:psn&response_type=code&client_id=$CLIENT_ID" +
+				"&redirect_uri=$REDIRECT_URL&scope=psn:clientapp&request_locale=$locale&ui=pr&service_logo=ps" +
+				"&layout_type=popup&smcid=remoteplay&prompt=always&PlatformPrivacyWs1=minimal&"
+		}
 
 	private val auth = "Basic " + Base64.encodeToString("$CLIENT_ID:$CLIENT_SECRET".toByteArray(), Base64.NO_WRAP)
 

@@ -26,6 +26,12 @@ enum class Quality(val width: Int, val height: Int, val fps: Int, val bitrate: I
 	SAVER(1280, 720, 60, 15000)
 }
 
+/**
+ * How strong the DualSense rumbles: times the level haptics.h makes of the PS5's haptics (hits ~15-94 of 255 at 1x).
+ * 1x was too strong in the hands (2026-12-13), so that is STRONG now.
+ */
+enum class Rumble(val gain: Float) { OFF(0f), LIGHT(0.2f), NORMAL(0.4f), STRONG(1f) }
+
 /** What the VR screen looks like, written by xr.c (struct Screen) */
 class ScreenState(val width: Float, val curved: Boolean)
 
@@ -67,7 +73,8 @@ class Store(context: Context)
 
 	fun link(found: Discovery.Found, host: RegistHost)
 	{
-		console = Console(host.serverNickname.ifEmpty { found.name }, found.ip, found.hostId, host.rpRegistKey, host.rpKey)
+		// the name from discovery: the JNI turns every non ASCII byte of the registration's nickname into '?' (a Korean name)
+		console = Console(found.name, found.ip, found.hostId, host.rpRegistKey, host.rpKey)
 	}
 
 	/** null when the advanced values don't match a preset */
@@ -106,6 +113,10 @@ class Store(context: Context)
 	var swapCrossCircle: Boolean
 		get() = prefs.getBoolean("swap_cross_circle", false)
 		set(value) = prefs.edit().putBoolean("swap_cross_circle", value).apply()
+
+	var rumble: Rumble
+		get() = Rumble.entries.getOrElse(prefs.getInt("rumble", Rumble.NORMAL.ordinal)) { Rumble.NORMAL }
+		set(value) = prefs.edit().putInt("rumble", value.ordinal).apply()
 
 	val screen: ScreenState
 		get()

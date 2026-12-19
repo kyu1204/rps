@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:metavr="http://schemas.meta.com/metavr-sdk">
 
-    <!-- Quest hybrid app: 2D panel + immersive XrStreamActivity, needs Horizon OS v69+ -->
+    <!-- Quest hybrid app: 2D panel + immersive StreamActivity, needs Horizon OS v69+ -->
     <metavr:uses-metavr-sdk
         metavr:minSdkVersion="69"
         metavr:targetSdkVersion="207" />

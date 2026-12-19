@@ -63,6 +63,27 @@ int main(void)
 	aim.orientation = quat_look((XrVector3f){ 0, 0, 1 }, up);
 	assert(!ray_hit_quad(aim, quad, 2, 1, &u, &v));
 
+	// a screen right above a level head (up along the view direction) still gets a real orientation
+	XrQuaternionf above = quat_facing((XrVector3f){ 0, 2, 0 }, (XrQuaternionf){ 0, 0, 0, 1 });
+	assert(near(above.x * above.x + above.y * above.y + above.z * above.z + above.w * above.w, 1.0f));
+	assert(vec_near(quat_rotate(above, fwd_axis), up));
+	assert(vec_near(quat_rotate(above, (XrVector3f){ 1, 0, 0 }), (XrVector3f){ 1, 0, 0 })); // like its neighbors, not rolled
+
+	// a curved 4 m screen 3 m ahead, around the head: its middle, and its edge that the flat test used to miss
+	XrPosef axis = { { 0, 0, 0, 1 }, { 0, 0, 0 } };
+	float curve = 4.0f / 3.0f;
+	aim = (XrPosef){ { 0, 0, 0, 1 }, { 0, 0, 0 } };
+	assert(ray_hit_cylinder(aim, axis, 3, curve, 2.25f, &u, &v) && near(u, 0.5f) && near(v, 0.5f));
+	XrVector3f edge = { 3 * sinf(0.45f * curve), 0.5f, -3 * cosf(0.45f * curve) }; // 95% of the way right, 0.5 m up
+	aim = (XrPosef){ quat_look(vec_sub(edge, (XrVector3f){ 0.15f, -0.3f, 0 }), up), { 0.15f, -0.3f, 0 } };
+	assert(ray_hit_cylinder(aim, axis, 3, curve, 2.25f, &u, &v) && near(u, 0.95f) && near(v, 0.5f - 0.5f / 2.25f));
+	assert(!ray_hit_quad(aim, quad, 4, 2.25f, &u, &v));
+	// past the edge, and from behind the head through the open back of the cylinder
+	aim.orientation = quat_look((XrVector3f){ 3, 0, -0.5f }, up);
+	assert(!ray_hit_cylinder(aim, axis, 3, curve, 2.25f, &u, &v));
+	aim = (XrPosef){ { 0, 0, 0, 1 }, { 0, 0, 5 } };
+	assert(ray_hit_cylinder(aim, axis, 3, curve, 2.25f, &u, &v) && near(u, 0.5f));
+
 	// the floor quad lies face up, its image's up running towards the screen, wherever that is
 	XrVector3f out = { 0, 0, 1 };
 	XrVector3f towards[] = { { 0, 0, -1 }, { 1, 0, 0 }, { -0.6f, 0, -0.8f }, { 0, 0, 1 } };

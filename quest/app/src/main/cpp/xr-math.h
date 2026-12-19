@@ -29,6 +29,8 @@ static inline XrQuaternionf quat_mul(XrQuaternionf a, XrQuaternionf b)
 		a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z };
 }
 
+static inline float vec_len4(XrQuaternionf q) { return sqrtf(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w); }
+
 static inline XrQuaternionf quat_conj(XrQuaternionf q) { return (XrQuaternionf){ -q.x, -q.y, -q.z, q.w }; }
 
 static inline XrVector3f quat_rotate(XrQuaternionf q, XrVector3f v)
@@ -42,7 +44,12 @@ static inline XrVector3f quat_rotate(XrQuaternionf q, XrVector3f v)
 static inline XrQuaternionf quat_look(XrVector3f fwd, XrVector3f up)
 {
 	XrVector3f z = vec_norm(vec_scale(fwd, -1.0f));
-	XrVector3f x = vec_norm(vec_cross(up, z));
+	XrVector3f x = vec_cross(up, z);
+	// up along the view direction has no answer (it was NaN, and a NaN pose got saved). Straight up or down, take
+	// the one a look that leans a little forward (-Z) gets, so nothing jumps on the way through
+	if(vec_len(x) < 1e-4f)
+		x = vec_cross(fabsf(z.y) < 0.9f ? (XrVector3f){ 0, 1, 0 } : (XrVector3f){ 0, 0, -z.y }, z);
+	x = vec_norm(x);
 	XrVector3f y = vec_cross(z, x);
 	float trace = x.x + y.y + z.z;
 	XrQuaternionf q;
@@ -110,6 +117,28 @@ static inline bool ray_hit_quad(XrPosef aim, XrPosef quad, float w, float h, flo
 	XrVector3f local = quat_rotate(quat_conj(quad.orientation), vec_sub(vec_add(aim.position, vec_scale(dir, t)), quad.position));
 	*u = local.x / w + 0.5f;
 	*v = 0.5f - local.y / h;
+	return *u >= 0.0f && *u <= 1.0f && *v >= 0.0f && *v <= 1.0f;
+}
+
+// The same for a curved screen (XrCompositionLayerCylinderKHR): the part of a cylinder around center's Y axis that
+// spans angle radians around its -Z, seen from inside, h tall
+static inline bool ray_hit_cylinder(XrPosef aim, XrPosef center, float radius, float angle, float h, float *u, float *v)
+{
+	XrQuaternionf inv = quat_conj(center.orientation);
+	XrVector3f o = quat_rotate(inv, vec_sub(aim.position, center.position));
+	XrVector3f d = quat_rotate(inv, quat_rotate(aim.orientation, (XrVector3f){ 0, 0, -1 }));
+	float a = d.x * d.x + d.z * d.z;
+	float b = o.x * d.x + o.z * d.z;
+	float disc = b * b - a * (o.x * o.x + o.z * o.z - radius * radius);
+	if(a < 1e-10f || disc < 0.0f)
+		return false;
+	// the far crossing: the screen is the inside of the wall, a ray from outside passes the near wall (no screen there)
+	float t = (-b + sqrtf(disc)) / a;
+	if(t <= 0.0f)
+		return false;
+	XrVector3f p = vec_add(o, vec_scale(d, t));
+	*u = atan2f(p.x, -p.z) / angle + 0.5f;
+	*v = 0.5f - p.y / h;
 	return *u >= 0.0f && *u <= 1.0f && *v >= 0.0f && *v <= 1.0f;
 }
 

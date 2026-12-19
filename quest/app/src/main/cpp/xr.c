@@ -19,7 +19,7 @@
 //   hold Meta       system recenter, the screen keeps its place relative to you
 //
 // Hands (XR_EXT_hand_interaction): point and pinch clicks the control bar, pinching while pointing at the
-// screen drags it, pinching with both hands resizes it, a fist grabs like the grip.
+// screen drags it, pinching with both hands resizes it. No fist grab: a hand around the DualSense would drag the screen.
 
 #include <jni.h>
 #include <android/log.h>
@@ -63,6 +63,7 @@
 
 #define UI_WIDTH 1800 // px of the UI surface, laid out at 2x as 900 x 225 dp
 #define UI_HEIGHT 450
+#define UI_BAR_BOTTOM 160 // px from the top of the UI surface the control bar reaches down to (8 + 72 dp at 2x, VrOverlay.kt)
 // UI width per meter of screen distance: same angular size at any distance, 18 dp text is about 1 degree
 #define UI_CENTER_SCALE 0.8f
 #define UI_ORNAMENT_SCALE 0.8f
@@ -165,6 +166,7 @@ typedef struct
 	float scale_width; // screen width when both grips started
 	bool adjusting; // thumbstick resizing/moving right now, saved when it stops
 	XrTime notified; // last time the UI was told about a continuous change
+	XrTime save_at; // 0, or when the changes the control bar made get saved: a dragged slider sends one every frame
 
 	XrTime ui_active_until;
 	float ui_alpha;
@@ -296,7 +298,8 @@ static void screen_load(void)
 	Screen screen;
 	if(fread(&magic, sizeof(magic), 1, f) == 1 && magic == SCREEN_FILE_MAGIC
 		&& fread(&screen, sizeof(screen), 1, f) == 1
-		&& isfinite(screen.width) && isfinite(screen.brightness))
+		&& isfinite(screen.width) && isfinite(screen.brightness)
+		&& isfinite(vec_len(screen.pose.position)) && fabsf(vec_len4(screen.pose.orientation) - 1.0f) < 0.01f)
 	{
 		screen.width = clampf(screen.width, WIDTH_MIN, WIDTH_MAX);
 		screen.brightness = clampf(screen.brightness, 0.0f, 1.0f);
@@ -335,6 +338,9 @@ static void screen_changed(void)
 	screen_notify();
 }
 
+/** How bright the surroundings are: the camera image, or immersive mode's floor */
+static float room_level(void) { return 0.15f + 0.85f * xr.screen.brightness; }
+
 static void passthrough_apply(void)
 {
 	if(!xr.has_passthrough)
@@ -346,7 +352,7 @@ static void passthrough_apply(void)
 	}
 	xr.xrPassthroughLayerResumeFB(xr.passthrough_layer);
 	// a darker room is the camera image faded towards black
-	XrPassthroughStyleFB style = { XR_TYPE_PASSTHROUGH_STYLE_FB, NULL, 0.15f + 0.85f * xr.screen.brightness, { 0, 0, 0, 0 } };
+	XrPassthroughStyleFB style = { XR_TYPE_PASSTHROUGH_STYLE_FB, NULL, room_level(), { 0, 0, 0, 0 } };
 	xr.xrPassthroughLayerSetStyleFB(xr.passthrough_layer, &style);
 }
 
@@ -505,6 +511,29 @@ static void screen_summon(XrTime time)
 
 static float screen_height(void) { return xr.screen.width * xr.video_height / xr.video_width; }
 
+static bool screen_curved(void) { return xr.screen.curved && xr.has_cylinder; }
+
+/** Of the curved screen: around the spot it was placed from (LOCAL origin, roughly your head), larger for very wide screens */
+static float screen_radius(void)
+{
+	return fmaxf(fmaxf(vec_len(xr.screen.pose.position), DIST_MIN), xr.screen.width / CYLINDER_MAX_ANGLE);
+}
+
+/** The cylinder layer's pose: on its axis, behind you when you look at the middle of the screen */
+static XrPosef screen_axis(void)
+{
+	return pose_mul(xr.screen.pose, (XrPosef){ { 0, 0, 0, 1 }, { 0, 0, screen_radius() } });
+}
+
+/** A ray on the screen as it is shown, flat or curved */
+static bool screen_hit(XrPosef aim)
+{
+	float u, v;
+	return screen_curved()
+		? ray_hit_cylinder(aim, screen_axis(), screen_radius(), xr.screen.width / screen_radius(), screen_height(), &u, &v)
+		: ray_hit_quad(aim, xr.screen.pose, xr.screen.width, screen_height(), &u, &v);
+}
+
 /** The UI quad: a card over the screen, or the control bar under it. Same angular size at any distance. */
 static XrPosef ui_pose(int mode, float *w, float *h)
 {
@@ -639,15 +668,15 @@ static void input_update(XrTime time, float dt)
 	for(int h = 0; h < 2; h++)
 	{
 		tracked[h] = xr.tracked[h] = aim_get(h, time, &aims[h]);
-		float u, v;
-		pointing[h] = tracked[h] && ray_hit_quad(aims[h], xr.screen.pose, xr.screen.width, screen_height(), &u, &v);
+		pointing[h] = tracked[h] && screen_hit(aims[h]);
 		// controllers grab with the grip anywhere, hands (no grip, a fist could be holding the DualSense) with a
 		// pinch that starts on the screen
 		bool hand = hand_input(h);
 		bool down = held(hand ? xr.select : xr.grab, h);
 		if(!down || !tracked[h])
 			xr.holding[h] = false;
-		else if(!(hand ? xr.select_prev[h] : xr.grab_prev[h]) && (pointing[h] || !hand))
+		// not a pinch on the UI in front of the screen (the connecting card): that one presses a button
+		else if(!(hand ? xr.select_prev[h] : xr.grab_prev[h]) && (!hand || (pointing[h] && xr.pointer_hand != h)))
 			xr.holding[h] = true;
 		grabbing[h] = xr.holding[h];
 		// pointing at the screen brings up the control bar
@@ -970,8 +999,17 @@ static void frame(void)
 	// the runtime only lists refresh rates once frames are flowing
 	if(!xr.refresh_rate_requested && ++xr.frame_count > 90)
 		refresh_rate_request();
+	// the control bar sees its change right away, the file is written once the changes stop
 	if(commands_apply(time))
+	{
+		screen_notify();
+		xr.save_at = time + 500000000LL;
+	}
+	if(xr.save_at && time >= xr.save_at)
+	{
+		xr.save_at = 0;
 		screen_changed();
+	}
 	if(xr.focused && xr.action_set != XR_NULL_HANDLE)
 		input_update(time, dt);
 
@@ -1042,32 +1080,37 @@ static void frame(void)
 	XrCompositionLayerQuad ui_quad = { XR_TYPE_COMPOSITION_LAYER_QUAD, ui_next, XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT,
 		xr.local_space, XR_EYE_VISIBILITY_BOTH, { xr.ui_swapchain, { { 0, 0 }, { UI_WIDTH, UI_HEIGHT } }, 0 }, ui, { ui_w, ui_h } };
 
-	bool curved = xr.screen.curved && xr.has_cylinder;
+	bool curved = screen_curved();
 	if(curved)
 	{
-		// curve around the spot the screen was placed from (LOCAL origin, roughly your head)
-		float radius = fmaxf(fmaxf(vec_len(xr.screen.pose.position), DIST_MIN), xr.screen.width / CYLINDER_MAX_ANGLE);
-		cylinder.pose = pose_mul(xr.screen.pose, (XrPosef){ { 0, 0, 0, 1 }, { 0, 0, radius } });
-		cylinder.radius = radius;
-		cylinder.centralAngle = xr.screen.width / radius;
+		cylinder.pose = screen_axis();
+		cylinder.radius = screen_radius();
+		cylinder.centralAngle = xr.screen.width / cylinder.radius;
 		cylinder.aspectRatio = xr.screen.width / height;
 	}
 
 	// immersive: the screen over a matte grid floor at your real floor, lit where the screen shines on it
 	xr.floor_fade = clampf(xr.floor_fade + (xr.screen.passthrough ? -1.0f : 1.0f) * dt * 3.0f, 0.0f, 1.0f);
+	// the room brightness dims the floor like it dims the camera image
+	float floor_level = xr.floor_fade * room_level();
 	XrCompositionLayerColorScaleBiasKHR floor_fade = { XR_TYPE_COMPOSITION_LAYER_COLOR_SCALE_BIAS_KHR, NULL,
-		{ xr.floor_fade, xr.floor_fade, xr.floor_fade, xr.floor_fade }, { 0, 0, 0, 0 } };
+		{ floor_level, floor_level, floor_level, floor_level }, { 0, 0, 0, 0 } };
 	XrCompositionLayerQuad grid_quad = { XR_TYPE_COMPOSITION_LAYER_QUAD, &floor_fade, XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT,
 		xr.local_space, XR_EYE_VISIBILITY_BOTH, { xr.grid_swapchain, { { 0, 0 }, { GRID_TEX, GRID_TEX } }, 0 } };
 	XrCompositionLayerQuad glow_quad = grid_quad;
 	glow_quad.subImage = (XrSwapchainSubImage){ xr.glow_swapchain, { { 0, 0 }, { GLOW_TEX, GLOW_TEX } }, 0 };
-	bool floor_on = !xr.screen.passthrough && xr.has_color_scale && xr.grid_swapchain != XR_NULL_HANDLE && xr.glow_swapchain != XR_NULL_HANDLE;
+	// still there while it fades out over the room coming back
+	bool floor_on = xr.floor_fade > 0.0f && xr.has_color_scale && xr.grid_swapchain != XR_NULL_HANDLE && xr.glow_swapchain != XR_NULL_HANDLE;
 	if(floor_on)
 	{
 		XrPosef stage;
 		float floor = locate(xr.stage_space, time, &stage) ? stage.position.y : SEATED_FLOOR;
-		// a screen lowered into the floor takes the floor down with it
-		floor = fminf(floor, xr.screen.pose.position.y - 0.5f * height - 0.02f);
+		// a screen lowered into the floor takes the floor down with it, and so does the control bar under the screen:
+		// sitting, the bar of the first screen (4 m at eye height) hung 17 cm under the floor it was drawn over
+		float bar_w, bar_h;
+		XrPosef bar = ui_pose(UI_ORNAMENT, &bar_w, &bar_h);
+		float bar_bottom = pose_mul(bar, (XrPosef){ { 0, 0, 0, 1 }, { 0, (0.5f - (float)UI_BAR_BOTTOM / UI_HEIGHT) * bar_h, 0 } }).position.y;
+		floor = fminf(floor, fminf(xr.screen.pose.position.y - 0.5f * height, bar_bottom) - 0.02f);
 		grid_quad.pose = (XrPosef){ quat_lying((XrVector3f){ 0, 0, -1 }), { 0, floor, 0 } };
 		grid_quad.size = (XrExtent2Df){ GRID_METERS, GRID_METERS };
 		// the light pool lies in front of the screen's foot, towards you, as wide as the screen
@@ -1170,7 +1213,7 @@ static bool xr_init(void)
 
 	XrInstanceCreateInfoAndroidKHR android_info = { XR_TYPE_INSTANCE_CREATE_INFO_ANDROID_KHR, NULL, xr.vm, xr.activity };
 	XrInstanceCreateInfo instance_info = { XR_TYPE_INSTANCE_CREATE_INFO, &android_info };
-	snprintf(instance_info.applicationInfo.applicationName, sizeof(instance_info.applicationInfo.applicationName), "Chiaki XR");
+	snprintf(instance_info.applicationInfo.applicationName, sizeof(instance_info.applicationInfo.applicationName), "RPS");
 	instance_info.applicationInfo.applicationVersion = 1;
 	instance_info.applicationInfo.apiVersion = XR_API_VERSION_1_0;
 	instance_info.enabledExtensionCount = extension_count;
@@ -1308,6 +1351,8 @@ static void *xr_thread_func(void *arg)
 		else
 			usleep(10000);
 	}
+	if(xr.save_at)
+		screen_save();
 	xr_destroy();
 	(*xr.vm)->DetachCurrentThread(xr.vm);
 	return NULL;

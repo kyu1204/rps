@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -43,13 +46,16 @@ class LoginActivity : ComponentActivity()
 	override fun onCreate(savedInstanceState: Bundle?)
 	{
 		super.onCreate(savedInstanceState)
+		// where the page really is: a password goes in here, the bar must not claim Sony for any page
+		var page by mutableStateOf(Uri.parse(Psn.loginUrl))
 		setContent {
 			Column(Modifier.fillMaxSize().background(Palette.background))
 			{
 				Row(Modifier.fillMaxWidth().padding(start = 28.dp, end = 16.dp, top = 14.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically)
 				{
-					Icon(Icons.lock, Palette.green, 18.dp)
-					Text("account.sony.com", Type.callout.copy(color = Palette.secondary), Modifier.padding(start = 8.dp).weight(1f))
+					val secure = page.scheme == "https"
+					Icon(if(secure) Icons.lock else Icons.warning, if(secure) Palette.green else Palette.red, 18.dp)
+					Text(page.host.orEmpty(), Type.callout.copy(color = Palette.secondary), Modifier.padding(start = 8.dp).weight(1f))
 					GlassIconButton(Icons.close, { finish() }, size = 44.dp)
 				}
 				AndroidView(
@@ -64,11 +70,13 @@ class LoginActivity : ComponentActivity()
 
 								override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?)
 								{
-									if(!redirect(url))
-										super.onPageStarted(view, url, favicon)
+									if(redirect(url))
+										return
+									page = Uri.parse(url)
+									super.onPageStarted(view, url, favicon)
 								}
 							}
-							loadUrl(Psn.LOGIN_URL)
+							loadUrl(page.toString())
 						}
 					},
 					modifier = Modifier.fillMaxSize())

@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.rps.Quality
 import app.rps.R
+import app.rps.Rumble
 import app.rps.Store
 import com.kyant.shapes.RoundedRectangle
 
@@ -230,12 +231,21 @@ private fun ControllerSection(store: Store)
 	val context = LocalContext.current
 	val gamepad = rememberGamepad()
 	var swap by remember { mutableStateOf(store.swapCrossCircle) }
+	var rumble by remember { mutableStateOf(store.rumble) }
 	ListGroup(Modifier.padding(top = 24.dp), header = stringResource(R.string.settings_connected_controller),
 		footer = stringResource(R.string.settings_controller_footer))
 	{
 		ListRow(gamepad?.first ?: stringResource(R.string.settings_no_controller), value = gamepad?.second?.let { stringResource(R.string.settings_battery, it) })
 		ListRow(stringResource(R.string.settings_bluetooth), labelColor = Palette.blue, divider = false, onClick = {
 			context.startActivity(Intent(AndroidSettings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+		})
+	}
+	ListGroup(Modifier.padding(top = 30.dp), footer = stringResource(R.string.settings_rumble_footer))
+	{
+		ListRow(stringResource(R.string.settings_rumble), divider = false, trailing = {
+			SegmentedControl(listOf(R.string.rumble_off, R.string.rumble_light, R.string.rumble_normal, R.string.rumble_strong).map { stringResource(it) }, rumble.ordinal, { i ->
+				rumble = Rumble.entries[i]; store.rumble = rumble
+			}, Modifier.width(380.dp), height = 38.dp)
 		})
 	}
 	ListGroup(Modifier.padding(top = 30.dp), footer = stringResource(R.string.settings_swap_footer))

@@ -110,6 +110,7 @@ fun SignInScreen(onSignedIn: (String) -> Unit, onCancel: () -> Unit)
 	var error by remember { mutableStateOf<String?>(null) }
 	val scope = rememberCoroutineScope()
 	val context = LocalContext.current
+	val signInError = stringResource(R.string.signin_error)
 	val login = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
 		val code = result.data?.getStringExtra(LoginActivity.EXTRA_CODE)
 		if(code == null)
@@ -129,7 +130,7 @@ fun SignInScreen(onSignedIn: (String) -> Unit, onCancel: () -> Unit)
 			{
 				Log.e(TAG, "PSN account id failed", e)
 				EventLog.add(context, "PSN sign-in failed: ${e.message}")
-				error = context.getString(R.string.signin_error)
+				error = signInError
 			}
 			busy = false
 		}
@@ -313,7 +314,7 @@ private fun ManualIpSheet(onFound: (Discovery.Found) -> Unit, onDismiss: () -> U
 	var busy by remember { mutableStateOf(false) }
 	var error by remember { mutableStateOf<String?>(null) }
 	val scope = rememberCoroutineScope()
-	val context = LocalContext.current
+	val manualError = stringResource(R.string.manual_error)
 	val focus = remember { FocusRequester() }
 	LaunchedEffect(Unit) { focus.requestFocus() }
 
@@ -345,7 +346,7 @@ private fun ManualIpSheet(onFound: (Discovery.Found) -> Unit, onDismiss: () -> U
 				scope.launch {
 					val found = Discovery.probe(ip.trim())
 					busy = false
-					if(found != null) onFound(found) else error = context.getString(R.string.manual_error)
+					if(found != null) onFound(found) else error = manualError
 				}
 			}, Modifier.fillMaxWidth(), enabled = ip.count { it == '.' } == 3, loading = busy)
 		}
@@ -362,6 +363,8 @@ fun PinScreen(found: Discovery.Found, accountId: String, onLinked: (RegistHost) 
 	val focus = remember { FocusRequester() }
 	val keyboard = LocalSoftwareKeyboardController.current
 	val context = LocalContext.current
+	val noAnswer = stringResource(R.string.pin_error_no_answer)
+	val refused = stringResource(R.string.pin_error_refused)
 
 	LaunchedEffect(Unit) { focus.requestFocus() }
 	LaunchedEffect(code) {
@@ -373,13 +376,13 @@ fun PinScreen(found: Discovery.Found, accountId: String, onLinked: (RegistHost) 
 		var reason: String? = null
 		val host = try { Registration.register(context, found.ip, accountId, code) } catch(e: Exception) { Log.e(TAG, "Regist failed", e); reason = e.message; null }
 		linking = false
-		EventLog.add(context, if(host != null) "Linked to ${host.serverNickname} at ${found.ip}" else "Link with ${found.ip} refused: $reason")
+		EventLog.add(context, if(host != null) "Linked to ${found.name} at ${found.ip}" else "Link with ${found.ip} refused: $reason")
 		if(host != null)
 			onLinked(host)
 		else
 		{
 			// libchiaki's reason tells "nobody answered" (the pairing screen isn't open) from "the PS5 said no" (wrong or old code)
-			error = context.getString(if(reason?.contains("search") == true) R.string.pin_error_no_answer else R.string.pin_error_refused)
+			error = if(reason?.contains("search") == true) noAnswer else refused
 			code = ""
 		}
 	}

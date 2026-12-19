@@ -1,5 +1,6 @@
 package app.rps
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Bundle
@@ -23,7 +24,7 @@ import com.metallic.chiaki.xr.XrNative
 import java.io.File
 import kotlin.math.max
 
-/** Immersive stream: the decoder renders into an OpenXR compositor layer, see chiaki-ng/android/app/src/main/cpp/xr.c */
+/** Immersive stream: the decoder renders into an OpenXR compositor layer, see src/main/cpp/xr.c */
 class StreamActivity : ComponentActivity()
 {
 	companion object
@@ -48,9 +49,12 @@ class StreamActivity : ComponentActivity()
 				EventLog.add(this, "First touchpad click from ${it.device?.name}, source ${"%x".format(it.source)}")
 		}) { session?.setControllerState(it) }
 	}
+	private val rumbleGain by lazy { Store(this).rumble.gain }
 	private var rumbles = 0
 	private var touchpadClicks = 0
 	private var lastScreen: String? = null
+	// once the screen stops changing: a dragged slider or stick changes it every frame
+	private val logScreen = Runnable { EventLog.add(this, "Screen $lastScreen") }
 
 	override fun onCreate(savedInstanceState: Bundle?)
 	{
@@ -188,8 +192,11 @@ class StreamActivity : ComponentActivity()
 	fun onXrScreen(width: Float, curved: Boolean, passthrough: Boolean, brightness: Float) = runOnUiThread {
 		val screen = "%.1f m %s, passthrough %s, room %.0f%%".format(width, if(curved) "curved" else "flat", if(passthrough) "on" else "off", brightness * 100)
 		if(screen != lastScreen)
-			EventLog.add(this, "Screen $screen")
-		lastScreen = screen
+		{
+			lastScreen = screen
+			window.decorView.removeCallbacks(logScreen)
+			window.decorView.postDelayed(logScreen, 500)
+		}
 		overlayState.screenWidth = width
 		overlayState.curved = curved
 		overlayState.passthrough = passthrough
@@ -207,6 +214,7 @@ class StreamActivity : ComponentActivity()
 	fun onXrExit() = runOnUiThread { finish() }
 
 	/** Hybrid app pattern: Home opens the panel for us once this immersive task is gone */
+	@SuppressLint("UnsafeImplicitIntentLaunch") // the launcher is meant, CATEGORY_HOME never matches our own activities
 	private fun exitToPanel(error: String?, detail: String? = null)
 	{
 		val panel = Intent(this, MainActivity::class.java)
@@ -236,11 +244,12 @@ class StreamActivity : ComponentActivity()
 
 	private fun rumble(event: RumbleEvent)
 	{
-		val amplitude = max(event.left.toInt(), event.right.toInt())
+		val level = max(event.left.toInt(), event.right.toInt())
+		val amplitude = (level * rumbleGain).toInt().coerceAtMost(255)
 		val vibrator = gamepad.device?.vibratorManager
 		if(rumbles++ == 0)
-			EventLog.add(this, "First rumble from the PS5 (strength $amplitude) to ${gamepad.device?.name ?: "no controller yet"}")
-		if(vibrator == null)
+			EventLog.add(this, "First rumble from the PS5 (strength $level x $rumbleGain) to ${gamepad.device?.name ?: "no controller yet"}")
+		if(vibrator == null || rumbleGain == 0f)
 			return
 		try
 		{
@@ -256,6 +265,7 @@ class StreamActivity : ComponentActivity()
 		}
 	}
 
+	@SuppressLint("RestrictedApi") // overriding it is fine, lint takes androidx.core's own override for a private API
 	override fun dispatchKeyEvent(event: KeyEvent) = gamepad.onKey(event) || super.dispatchKeyEvent(event)
 
 	override fun onGenericMotionEvent(event: MotionEvent) = gamepad.onMotion(event) || gamepad.onTouchpad(event) || super.onGenericMotionEvent(event)

@@ -64,15 +64,14 @@ object Discovery
 		}
 	}
 
-	fun wakeup(ip: String, registKey: ByteArray)
-	{
+	suspend fun wakeup(ip: String, registKey: ByteArray) = withContext(Dispatchers.IO) {
 		// the wakeup credential is the regist key's hex string
 		val end = registKey.indexOfFirst { it == 0.toByte() }.let { if(it >= 0) it else registKey.size }
 		val credential = String(registKey, 0, end, StandardCharsets.UTF_8).toULongOrNull(16)
 		if(credential == null)
 		{
 			Log.e(TAG, "Bad regist key, can't wake up")
-			return
+			return@withContext
 		}
 		DiscoveryService.wakeup(null, ip, credential, true)
 	}
