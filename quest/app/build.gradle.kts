@@ -16,8 +16,8 @@ android {
 		applicationId = "app.rps"
 		minSdk = 34 // Quest 3 / 3S run Horizon OS on Android 14
 		targetSdk = 34
-		versionCode = 1
-		versionName = "0.1.0"
+		versionCode = 2
+		versionName = "0.1.1"
 		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 		ndk { abiFilters += "arm64-v8a" }
 		externalNativeBuild {
