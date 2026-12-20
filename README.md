@@ -35,7 +35,7 @@
 
 ## First run
 
-1. Sign in with your PlayStation account. You sign in on Sony's own page; RPS keeps only your account ID.
+1. Sign in with your PlayStation account. You sign in on Sony's own page; RPS keeps only your account ID ([privacy](PRIVACY.md)).
 2. RPS finds your PS5 on the network, or you add it by IP address.
 3. On the PS5, open Settings › System › Remote Play › Link Device and type the 8-digit code into RPS.
 4. Press Play.
