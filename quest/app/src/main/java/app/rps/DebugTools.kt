@@ -133,7 +133,7 @@ fun Activity.installRemoteDebug(store: Store, onRemote: () -> Unit)
 				"app.rps.REMOTECHECK" -> kotlin.concurrent.thread(name = "remote check") {
 					val result = runCatching {
 						val token = Psn.accessToken(store)
-						com.metallic.chiaki.lib.Holepunch.setCaBundle(rootsPem(context))
+						rootsPem(context)
 						com.metallic.chiaki.lib.Holepunch.check(token, File(context.cacheDir, "holepunch.log").absolutePath)
 					}
 					EventLog.add(context, "Remote check: ${result.exceptionOrNull()?.let { (it as? com.metallic.chiaki.lib.CreateError)?.errorCode?.toString() ?: it.toString() } ?: "ok"}")

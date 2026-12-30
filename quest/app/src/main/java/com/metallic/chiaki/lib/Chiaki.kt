@@ -88,7 +88,6 @@ private class ChiakiNative
 		@JvmStatic external fun quitReasonIsError(value: Int): Boolean
 		@JvmStatic external fun videoProfilePreset(resolutionPreset: Int, fpsPreset: Int, codec: Codec): ConnectVideoProfile
 		@JvmStatic external fun sessionCreate(result: CreateResult, connectInfo: ConnectInfo, logFile: String?, logVerbose: Boolean, javaSession: Session, holepunch: Long, psnAccountId: ByteArray?)
-		@JvmStatic external fun setCaBundle(path: String)
 		@JvmStatic external fun holepunchConnect(result: CreateResult, token: String, logFile: String?, wake: Boolean)
 		@JvmStatic external fun holepunchCancel()
 		@JvmStatic external fun holepunchFree(ptr: Long)
@@ -333,7 +332,6 @@ class CreateError(val errorCode: ErrorCode): Exception("Failed to create a nativ
 object Holepunch
 {
 	/** PEM file with the roots that libchiaki's HTTPS trusts */
-	fun setCaBundle(path: String) = ChiakiNative.setCaBundle(path)
 
 	/**
 	 * Blocks (many seconds) until the control connection to the account's PS5 is through.

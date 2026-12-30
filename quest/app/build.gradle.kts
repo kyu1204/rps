@@ -35,8 +35,9 @@ android {
 					"-DCHIAKI_LIB_OPENSSL_EXTERNAL_PROJECT=ON",
 					"-DCHIAKI_LIB_JSONC_EXTERNAL_PROJECT=ON",
 					"-DCHIAKI_LIB_MINIUPNPC_EXTERNAL_PROJECT=ON",
-					// no CA bundle is known at build time: curl leaves the roots to OpenSSL, which reads SSL_CERT_FILE (see setCaBundle)
-					"-DCURL_CA_FALLBACK=ON",
+					// Android's root store is not a file: the app writes the system roots here before it connects (rootsPem).
+					// It has to be curl's own CA file, libchiaki reads it back to repair the chain of Sony's push server
+					"-DCURL_CA_BUNDLE=/data/data/app.rps/cache/roots.pem",
 					"-DCHIAKI_ENABLE_STEAM_SHORTCUT=OFF",
 					"-DCHIAKI_ENABLE_STEAMDECK_NATIVE=OFF",
 					"-DANDROID_STL=c++_shared",

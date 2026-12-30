@@ -131,7 +131,7 @@ class StreamActivity : ComponentActivity()
 				val store = Store(this)
 				val accountId = Base64.decode(store.accountId, Base64.NO_WRAP)
 				val token = Psn.accessToken(store)
-				Holepunch.setCaBundle(rootsPem(this))
+				rootsPem(this)
 				Holepunch.connect(token, File(cacheDir, "holepunch.log").absolutePath) to accountId
 			}
 			runOnUiThread {
@@ -341,8 +341,11 @@ class StreamActivity : ComponentActivity()
 	override fun dispatchTouchEvent(event: MotionEvent) = gamepad.onTouchpad(event) || super.dispatchTouchEvent(event)
 }
 
-/** libchiaki's HTTPS can't read Android's root store: the system roots as one PEM file */
-fun rootsPem(context: Context): String
+/**
+ * libchiaki's HTTPS can't read Android's root store: writes the system roots as one PEM file,
+ * where its curl looks for them (CURL_CA_BUNDLE in build.gradle.kts, the same file)
+ */
+fun rootsPem(context: Context)
 {
 	val file = File(context.cacheDir, "roots.pem")
 	val roots = KeyStore.getInstance("AndroidCAStore").apply { load(null) }
@@ -355,5 +358,4 @@ fun rootsPem(context: Context): String
 			out.write("\n-----END CERTIFICATE-----\n")
 		}
 	}
-	return file.absolutePath
 }

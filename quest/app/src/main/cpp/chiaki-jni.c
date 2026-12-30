@@ -226,14 +226,6 @@ static void android_chiaki_haptics_frame(uint8_t *buf, size_t buf_size, void *us
 	android_chiaki_event_cb(&event, session);
 }
 
-/** libchiaki's HTTPS (curl + OpenSSL) can't read Android's root store, the app writes the system roots into one PEM file */
-JNIEXPORT void JNICALL JNI_FCN(setCaBundle)(JNIEnv *env, jobject obj, jstring path_str)
-{
-	const char *path = E->GetStringUTFChars(env, path_str, NULL);
-	setenv("SSL_CERT_FILE", path, 1);
-	E->ReleaseStringUTFChars(env, path_str, path);
-}
-
 // the holepunch session keeps its log until the stream session that took it is freed, one at a time
 static ChiakiLog holepunch_log;
 static bool holepunch_log_open;
