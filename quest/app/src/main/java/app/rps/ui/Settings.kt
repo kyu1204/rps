@@ -398,6 +398,7 @@ private fun AboutSection()
 		ListRow(stringResource(R.string.about_openxr), value = "Khronos · Apache-2.0")
 		ListRow(stringResource(R.string.about_audio), value = "Oboe · Apache-2.0")
 		ListRow("Liquid Glass", value = "Kyant0 · Apache-2.0")
+		ListRow("HiddenApiBypass", value = "LSPosed · Apache-2.0")
 		ListRow(stringResource(R.string.about_font), value = "Pretendard · OFL-1.1")
 		ListRow(stringResource(R.string.about_photo), value = "Osh33m, Soberian · CC BY-SA 4.0", divider = false)
 	}
