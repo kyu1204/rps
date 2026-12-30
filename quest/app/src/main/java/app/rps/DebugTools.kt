@@ -117,6 +117,8 @@ fun Activity.installStreamDebug(onKey: (android.view.KeyEvent) -> Unit, onVrTap:
  *   adb shell am broadcast -a app.rps.PSN --es refresh <refresh token>  -> as if signed in with the remote scopes
  *   adb shell am broadcast -a app.rps.REMOTE                           -> stream through PSN instead of the stored address
  *   adb shell am broadcast -a app.rps.REMOTECHECK                      -> everything before the PS5 is woken, result in events.log
+ *   adb shell am broadcast -a app.rps.REMOTEDRY                        -> the whole connection for a minute without a screen (an emulator
+ *                                                                         has no OpenXR): WAKES THE PS5, session events in events.log
  */
 fun Activity.installRemoteDebug(store: Store, onRemote: () -> Unit)
 {
@@ -138,7 +140,23 @@ fun Activity.installRemoteDebug(store: Store, onRemote: () -> Unit)
 					}
 					EventLog.add(context, "Remote check: ${result.exceptionOrNull()?.let { (it as? com.metallic.chiaki.lib.CreateError)?.errorCode?.toString() ?: it.toString() } ?: "ok"}")
 				}
+				"app.rps.REMOTEDRY" -> kotlin.concurrent.thread(name = "remote dry") {
+					val result = runCatching {
+						val console = store.console ?: error("no PS5 linked")
+						rootsPem(context)
+						val handle = com.metallic.chiaki.lib.Holepunch.connect(Psn.accessToken(store), File(context.cacheDir, "holepunch.log").absolutePath)
+						EventLog.add(context, "Remote dry: control connection through")
+						val session = com.metallic.chiaki.lib.Session(store.connectInfo(console, remote = true), File(context.cacheDir, "stream.log").absolutePath, true,
+							handle, android.util.Base64.decode(store.accountId, android.util.Base64.NO_WRAP))
+						session.eventCallback = { EventLog.add(context, "Remote dry: $it") }
+						session.start()
+						Thread.sleep(60_000)
+						session.stop()
+						session.dispose()
+					}
+					EventLog.add(context, "Remote dry: ${result.exceptionOrNull()?.let { (it as? com.metallic.chiaki.lib.CreateError)?.errorCode?.toString() ?: it.toString() } ?: "done"}")
+				}
 			}
 		}
-	}, IntentFilter().apply { addAction("app.rps.PSN"); addAction("app.rps.REMOTE"); addAction("app.rps.REMOTECHECK") }, Context.RECEIVER_EXPORTED)
+	}, IntentFilter().apply { addAction("app.rps.PSN"); addAction("app.rps.REMOTE"); addAction("app.rps.REMOTECHECK"); addAction("app.rps.REMOTEDRY") }, Context.RECEIVER_EXPORTED)
 }

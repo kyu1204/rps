@@ -331,8 +331,6 @@ class CreateError(val errorCode: ErrorCode): Exception("Failed to create a nativ
  */
 object Holepunch
 {
-	/** PEM file with the roots that libchiaki's HTTPS trusts */
-
 	/**
 	 * Blocks (many seconds) until the control connection to the account's PS5 is through.
 	 * The handle belongs to exactly one [Session], or to [free].
