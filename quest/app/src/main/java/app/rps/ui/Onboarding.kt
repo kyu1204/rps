@@ -104,7 +104,7 @@ private fun Feature(icon: androidx.compose.ui.graphics.vector.ImageVector, title
 }
 
 @Composable
-fun SignInScreen(onSignedIn: (String) -> Unit, onCancel: () -> Unit)
+fun SignInScreen(onSignedIn: (Psn.Login) -> Unit, onCancel: () -> Unit)
 {
 	var busy by remember { mutableStateOf(false) }
 	var error by remember { mutableStateOf<String?>(null) }
@@ -122,9 +122,9 @@ fun SignInScreen(onSignedIn: (String) -> Unit, onCancel: () -> Unit)
 		scope.launch {
 			try
 			{
-				val accountId = Psn.accountId(code)
+				val login = Psn.signIn(code)
 				EventLog.add(context, "PSN sign-in ok")
-				onSignedIn(accountId)
+				onSignedIn(login)
 			}
 			catch(e: Exception)
 			{

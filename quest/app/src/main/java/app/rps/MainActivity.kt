@@ -41,8 +41,9 @@ class MainActivity : ComponentActivity()
 		streamError.value = streamErrorOf(intent)
 		val store = Store(this)
 		installDebugTools()
+		installRemoteDebug(store) { store.console?.let { play(store, it, remote = true) } }
 		setContent {
-			App(store, streamError.value, { streamError.value = null }, ::play)
+			App(store, streamError.value, { streamError.value = null }) { console, remote -> play(store, console, remote) }
 		}
 	}
 
@@ -54,13 +55,13 @@ class MainActivity : ComponentActivity()
 
 	private fun streamErrorOf(intent: Intent) = intent.getStringExtra(EXTRA_STREAM_ERROR)?.let { it to intent.getStringExtra(EXTRA_STREAM_DETAIL) }
 
-	private fun play(store: Store, console: Console)
+	private fun play(store: Store, console: Console, remote: Boolean = false)
 	{
 		// Quest hybrid app: the immersive activity gets its own task and the panel closes
 		startActivity(Intent(this, StreamActivity::class.java)
 			.setAction(Intent.ACTION_MAIN)
 			.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-			.putExtra(StreamActivity.EXTRA_CONNECT_INFO, store.connectInfo(console)))
+			.putExtra(StreamActivity.EXTRA_CONNECT_INFO, store.connectInfo(console, remote)))
 		finishAndRemoveTask()
 	}
 }
@@ -68,7 +69,7 @@ class MainActivity : ComponentActivity()
 private enum class Route { WELCOME, SIGN_IN, FIND, PIN, HOME, SETTINGS }
 
 @Composable
-private fun App(store: Store, streamError: Pair<String, String?>?, onDismissError: () -> Unit, onPlay: (Store, Console) -> Unit)
+private fun App(store: Store, streamError: Pair<String, String?>?, onDismissError: () -> Unit, onPlay: (Console, Boolean) -> Unit)
 {
 	var route by remember {
 		mutableStateOf(when
@@ -96,7 +97,7 @@ private fun App(store: Store, streamError: Pair<String, String?>?, onDismissErro
 			{
 				Route.WELCOME -> WelcomeScreen { route = Route.SIGN_IN }
 				Route.SIGN_IN -> SignInScreen(
-					onSignedIn = { store.accountId = it; route = Route.FIND },
+					onSignedIn = { store.accountId = it.accountId; store.psnRefreshToken = it.refreshToken; route = Route.FIND },
 					onCancel = { route = Route.WELCOME })
 				Route.FIND -> FindScreen { found = it; route = Route.PIN }
 				Route.PIN -> PinScreen(found!!, store.accountId!!) { host ->
@@ -104,7 +105,10 @@ private fun App(store: Store, streamError: Pair<String, String?>?, onDismissErro
 					route = Route.HOME
 				}
 				Route.HOME -> store.console?.let { console ->
-					HomeScreen(store, console, streamError, onDismissError, { onPlay(store, store.console ?: console) }, { route = Route.SETTINGS })
+					HomeScreen(store, console, streamError, onDismissError,
+						onPlay = { onPlay(store.console ?: console, false) },
+						onPlayRemote = { onPlay(store.console ?: console, true) },
+						onSettings = { route = Route.SETTINGS })
 				}
 				Route.SETTINGS -> SettingsScreen(store, onBack = { route = Route.HOME }, onUnlinked = { route = Route.FIND })
 			}

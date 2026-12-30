@@ -1,6 +1,13 @@
 package app.rps.ui
 
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberCoroutineScope
+import app.rps.EventLog
+import app.rps.LoginActivity
+import app.rps.Psn
+import kotlinx.coroutines.launch
 import android.net.Uri
 import android.provider.Settings as AndroidSettings
 import androidx.compose.animation.animateColorAsState
@@ -267,6 +274,7 @@ private fun ConsoleSection(store: Store, onUnlinked: () -> Unit)
 		ListRow(stringResource(R.string.settings_ip), value = console.host)
 		ListRow(stringResource(R.string.settings_console_id), value = console.hostId, divider = false)
 	}
+	RemoteGroup(store)
 	ListGroup(Modifier.padding(top = 30.dp), footer = stringResource(R.string.settings_unlink_footer))
 	{
 		ListRow(stringResource(R.string.settings_unlink), labelColor = Palette.red, divider = false, onClick = { confirm = true })
@@ -288,6 +296,64 @@ private fun ConsoleSection(store: Store, onUnlinked: () -> Unit)
 				}
 			}
 		}
+	}
+}
+
+/** Connections over the internet: on means a PSN sign-in token is kept on this headset, off deletes it */
+@Composable
+private fun RemoteGroup(store: Store)
+{
+	val context = LocalContext.current
+	val scope = rememberCoroutineScope()
+	var on by remember { mutableStateOf(store.psnRefreshToken != null) }
+	var busy by remember { mutableStateOf(false) }
+	var error by remember { mutableStateOf<Int?>(null) }
+	val login = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+		val code = result.data?.getStringExtra(LoginActivity.EXTRA_CODE) ?: return@rememberLauncherForActivityResult
+		busy = true
+		scope.launch {
+			try
+			{
+				val signedIn = Psn.signIn(code)
+				// the PS5 only lets the account in that it was linked with
+				if(signedIn.accountId == store.accountId)
+				{
+					store.psnRefreshToken = signedIn.refreshToken
+					on = true
+					EventLog.add(context, "Remote: turned on")
+				}
+				else
+				{
+					error = R.string.settings_remote_account
+					EventLog.add(context, "Remote: signed in with another account than the PS5 is linked with")
+				}
+			}
+			catch(e: Exception)
+			{
+				EventLog.add(context, "Remote: sign-in failed: ${e.message}")
+				error = R.string.signin_error
+			}
+			busy = false
+		}
+	}
+	ListGroup(Modifier.padding(top = 30.dp), footer = stringResource(error ?: R.string.settings_remote_footer))
+	{
+		ListRow(stringResource(R.string.settings_remote), divider = false, trailing = {
+			if(busy)
+				Spinner(Palette.text, 28.dp)
+			else
+				Toggle(on) {
+					error = null
+					if(it)
+						login.launch(Intent(context, LoginActivity::class.java))
+					else
+					{
+						store.psnRefreshToken = null
+						on = false
+						EventLog.add(context, "Remote: turned off")
+					}
+				}
+		})
 	}
 }
 

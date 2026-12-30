@@ -2,10 +2,13 @@ package app.rps
 
 import android.annotation.SuppressLint
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.CombinedVibration
+import android.os.SystemClock
 import android.os.VibrationEffect
+import android.util.Base64
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -16,12 +19,15 @@ import com.metallic.chiaki.lib.ConnectInfo
 import com.metallic.chiaki.lib.ConnectedEvent
 import com.metallic.chiaki.lib.CreateError
 import com.metallic.chiaki.lib.Event
+import com.metallic.chiaki.lib.Holepunch
 import com.metallic.chiaki.lib.LoginPinRequestEvent
 import com.metallic.chiaki.lib.QuitEvent
 import com.metallic.chiaki.lib.RumbleEvent
 import com.metallic.chiaki.lib.Session
 import com.metallic.chiaki.xr.XrNative
 import java.io.File
+import java.security.KeyStore
+import kotlin.concurrent.thread
 import kotlin.math.max
 
 /** Immersive stream: the decoder renders into an OpenXR compositor layer, see src/main/cpp/xr.c */
@@ -38,8 +44,12 @@ class StreamActivity : ComponentActivity()
 
 	private var connectInfo: ConnectInfo? = null
 	private var session: Session? = null
+	// between onResume and onPause, where a connection that took its time may still become a session
+	private var wantSession = false
+	private var remoteConnecting = false
+	private var remoteCanceled = false
 	private var overlay: VrOverlay? = null
-	private val overlayState by lazy { OverlayState(Store(this).console?.name ?: "PS5") }
+	private val overlayState by lazy { OverlayState(Store(this).console?.name ?: "PS5", connectInfo?.remote == true) }
 	private var surface: Surface? = null
 	private val gamepad by lazy {
 		Gamepad(Store(this).swapCrossCircle, onDevice = {
@@ -84,12 +94,14 @@ class StreamActivity : ComponentActivity()
 	override fun onResume()
 	{
 		super.onResume()
+		wantSession = true
 		startSession()
 	}
 
 	override fun onPause()
 	{
 		super.onPause()
+		wantSession = false
 		stopSession()
 	}
 
@@ -106,14 +118,65 @@ class StreamActivity : ComponentActivity()
 		XrNative.stop(this)
 	}
 
-	private fun startSession()
+	/** Over the internet: PSN wakes the PS5 and introduces the two sides, far too slow for the main thread */
+	private fun startRemote(info: ConnectInfo)
+	{
+		if(remoteConnecting)
+			return
+		remoteConnecting = true
+		EventLog.add(this, "Remote: connecting through PSN")
+		val started = SystemClock.elapsedRealtime()
+		thread(name = "remote") {
+			val result = runCatching {
+				val store = Store(this)
+				val accountId = Base64.decode(store.accountId, Base64.NO_WRAP)
+				val token = Psn.accessToken(store)
+				Holepunch.setCaBundle(rootsPem(this))
+				Holepunch.connect(token, File(cacheDir, "holepunch.log").absolutePath) to accountId
+			}
+			runOnUiThread {
+				remoteConnecting = false
+				val seconds = (SystemClock.elapsedRealtime() - started) / 1000
+				val connected = result.getOrNull()
+				if(remoteCanceled || !wantSession || session != null || current !== this)
+				{
+					// given up meanwhile (Cancel, headset taken off): no error, and again if the stream is back
+					EventLog.add(this, "Remote: canceled after $seconds s")
+					remoteCanceled = false
+					connected?.let { Holepunch.free(it.first) }
+					if(wantSession)
+						startSession()
+				}
+				else if(connected == null)
+				{
+					val error = result.exceptionOrNull()
+					val reason = (error as? CreateError)?.errorCode?.toString() ?: error?.message
+					EventLog.add(this, "Remote: failed after $seconds s: $reason")
+					val signedOut = error is Psn.HttpError && (error.code == 400 || error.code == 401)
+					exitToPanel(getString(if(signedOut) R.string.stream_error_remote_signin else R.string.stream_error_remote), reason)
+				}
+				else
+				{
+					EventLog.add(this, "Remote: control connection through after $seconds s")
+					startSession(connected.first, connected.second)
+				}
+			}
+		}
+	}
+
+	private fun startSession(holepunch: Long = 0, psnAccountId: ByteArray? = null)
 	{
 		val info = connectInfo ?: return
 		if(session != null || current !== this)
 			return
+		if(info.remote && holepunch == 0L)
+		{
+			startRemote(info)
+			return
+		}
 		try
 		{
-			val session = Session(info, File(cacheDir, "stream.log").absolutePath, false)
+			val session = Session(info, File(cacheDir, "stream.log").absolutePath, false, holepunch, psnAccountId)
 			session.eventCallback = { runOnUiThread { onSessionEvent(it) } }
 			session.start()
 			surface?.let { session.setSurface(it) }
@@ -128,6 +191,11 @@ class StreamActivity : ComponentActivity()
 
 	private fun stopSession()
 	{
+		if(remoteConnecting && !remoteCanceled)
+		{
+			remoteCanceled = true
+			Holepunch.cancel()
+		}
 		gamepad.device?.vibratorManager?.cancel()
 		session?.let {
 			it.stop()
@@ -271,4 +339,21 @@ class StreamActivity : ComponentActivity()
 	override fun onGenericMotionEvent(event: MotionEvent) = gamepad.onMotion(event) || gamepad.onTouchpad(event) || super.onGenericMotionEvent(event)
 
 	override fun dispatchTouchEvent(event: MotionEvent) = gamepad.onTouchpad(event) || super.dispatchTouchEvent(event)
+}
+
+/** libchiaki's HTTPS can't read Android's root store: the system roots as one PEM file */
+fun rootsPem(context: Context): String
+{
+	val file = File(context.cacheDir, "roots.pem")
+	val roots = KeyStore.getInstance("AndroidCAStore").apply { load(null) }
+	file.bufferedWriter().use { out ->
+		// "system:" leaves out roots the user installed, like the platform does for apps
+		for(alias in roots.aliases().toList().filter { it.startsWith("system:") })
+		{
+			out.write("-----BEGIN CERTIFICATE-----\n")
+			out.write(Base64.encodeToString(roots.getCertificate(alias).encoded, Base64.NO_WRAP).chunked(64).joinToString("\n"))
+			out.write("\n-----END CERTIFICATE-----\n")
+		}
+	}
+	return file.absolutePath
 }

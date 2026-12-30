@@ -9,6 +9,7 @@ import com.metallic.chiaki.lib.RegistHost
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.security.SecureRandom
 
 /** The one PS5 this app is linked to */
 class Console(
@@ -37,12 +38,28 @@ class ScreenState(val width: Float, val curved: Boolean)
 
 class Store(context: Context)
 {
+	companion object
+	{
+		/** kbit/s */
+		const val REMOTE_MAX_BITRATE = 15000
+	}
+
 	private val prefs = context.getSharedPreferences("rps", Context.MODE_PRIVATE)
 	private val screenFile = File(context.filesDir, "xr_screen.bin")
 
 	var accountId: String?
 		get() = prefs.getString("account_id", null)
 		set(value) = prefs.edit().putString("account_id", value).apply()
+
+	/** Lets [Psn.accessToken] get tokens for connections over the internet, null for sign-ins of 0.1.x */
+	var psnRefreshToken: String?
+		get() = prefs.getString("psn_refresh_token", null)
+		set(value) = prefs.edit().putString("psn_refresh_token", value).apply()
+
+	/** Names this headset to PSN (the format of chiaki_holepunch_generate_client_device_uid), made once */
+	val psnDuid: String
+		get() = prefs.getString("psn_duid", null) ?: ("0000000700410080" + ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) })
+			.also { prefs.edit().putString("psn_duid", it).apply() }
 
 	var console: Console?
 		get()
@@ -131,10 +148,13 @@ class Store(context: Context)
 
 	fun resetScreen() = screenFile.delete()
 
-	fun connectInfo(console: Console): ConnectInfo
+	fun connectInfo(console: Console, remote: Boolean = false): ConnectInfo
 	{
 		val width = when(height) { 1080 -> 1920; 720 -> 1280; else -> 960 }
-		val video = ConnectVideoProfile(width, height, fps, bitrate, if(hevc) Codec.CODEC_H265 else Codec.CODEC_H264)
-		return ConnectInfo(true, console.host, console.registKey, console.rpKey, video)
+		// ponytail: one cap for every connection over the internet (home upload and the network outside are unknown);
+		// its own quality setting, or measuring the path, when 15 Mbit/s turns out wrong for people
+		val rate = if(remote) minOf(bitrate, REMOTE_MAX_BITRATE) else bitrate
+		val video = ConnectVideoProfile(width, height, fps, rate, if(hevc) Codec.CODEC_H265 else Codec.CODEC_H264)
+		return ConnectInfo(true, console.host, console.registKey, console.rpKey, video, remote)
 	}
 }

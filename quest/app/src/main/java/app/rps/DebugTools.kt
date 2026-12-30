@@ -111,3 +111,34 @@ fun Activity.installStreamDebug(onKey: (android.view.KeyEvent) -> Unit, onVrTap:
 		override fun onReceive(context: Context, intent: Intent) = com.metallic.chiaki.xr.XrNative.setUi(intent.getIntExtra("mode", 3))
 	}, IntentFilter("app.rps.VRUI"), Context.RECEIVER_EXPORTED)
 }
+
+/**
+ * Debug builds only: connections over the internet before the app has a UI for them.
+ *   adb shell am broadcast -a app.rps.PSN --es refresh <refresh token>  -> as if signed in with the remote scopes
+ *   adb shell am broadcast -a app.rps.REMOTE                           -> stream through PSN instead of the stored address
+ *   adb shell am broadcast -a app.rps.REMOTECHECK                      -> everything before the PS5 is woken, result in events.log
+ */
+fun Activity.installRemoteDebug(store: Store, onRemote: () -> Unit)
+{
+	if(applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0)
+		return
+	registerReceiver(object : BroadcastReceiver()
+	{
+		override fun onReceive(context: Context, intent: Intent)
+		{
+			when(intent.action)
+			{
+				"app.rps.PSN" -> intent.getStringExtra("refresh")?.let { store.psnRefreshToken = it; Log.i("RPS.Debug", "PSN refresh token set") }
+				"app.rps.REMOTE" -> onRemote()
+				"app.rps.REMOTECHECK" -> kotlin.concurrent.thread(name = "remote check") {
+					val result = runCatching {
+						val token = Psn.accessToken(store)
+						com.metallic.chiaki.lib.Holepunch.setCaBundle(rootsPem(context))
+						com.metallic.chiaki.lib.Holepunch.check(token, File(context.cacheDir, "holepunch.log").absolutePath)
+					}
+					EventLog.add(context, "Remote check: ${result.exceptionOrNull()?.let { (it as? com.metallic.chiaki.lib.CreateError)?.errorCode?.toString() ?: it.toString() } ?: "ok"}")
+				}
+			}
+		}
+	}, IntentFilter().apply { addAction("app.rps.PSN"); addAction("app.rps.REMOTE"); addAction("app.rps.REMOTECHECK") }, Context.RECEIVER_EXPORTED)
+}

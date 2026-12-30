@@ -59,7 +59,7 @@ import app.rps.ui.cardShape
 import com.metallic.chiaki.xr.XrNative
 
 /** What the VR UI shows, written from the stream activity */
-class OverlayState(val consoleName: String)
+class OverlayState(val consoleName: String, val remote: Boolean = false)
 {
 	var connecting by mutableStateOf(true)
 	var hint by mutableStateOf(false)
@@ -179,7 +179,7 @@ private fun StreamOverlay(state: OverlayState, onEnd: () -> Unit, onHintDone: ()
 		// no alpha animations in here: offscreen alpha layers composite as black/garbage into the XR
 		// surface, fading is done by the compositor (color scale in xr.c)
 		if(state.connecting)
-			Box(Modifier.align(Alignment.Center)) { ConnectingCard(state.consoleName, onEnd) }
+			Box(Modifier.align(Alignment.Center)) { ConnectingCard(state.consoleName, state.remote, onEnd) }
 		else
 			Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp))
 			{
@@ -200,7 +200,7 @@ private fun StreamOverlay(state: OverlayState, onEnd: () -> Unit, onHintDone: ()
 }
 
 @Composable
-private fun ConnectingCard(name: String, onCancel: () -> Unit)
+private fun ConnectingCard(name: String, remote: Boolean, onCancel: () -> Unit)
 {
 	Row(
 		Modifier.vrGlass(cardShape(40.dp)).padding(horizontal = 30.dp, vertical = 24.dp),
@@ -211,7 +211,7 @@ private fun ConnectingCard(name: String, onCancel: () -> Unit)
 		Column(verticalArrangement = Arrangement.spacedBy(4.dp))
 		{
 			Text(stringResource(R.string.vr_connecting, name), Type.title3.copy(fontSize = 24.sp))
-			Text(stringResource(R.string.vr_connecting_detail), Type.subhead)
+			Text(stringResource(if(remote) R.string.vr_connecting_remote_detail else R.string.vr_connecting_detail), Type.subhead)
 		}
 		Box(Modifier.width(8.dp))
 		app.rps.ui.GlassButton(stringResource(R.string.cancel), onCancel, height = 48.dp)

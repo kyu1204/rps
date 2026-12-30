@@ -69,7 +69,9 @@ data class ConnectInfo(
 	val host: String,
 	val registKey: ByteArray,
 	val morning: ByteArray,
-	val videoProfile: ConnectVideoProfile
+	val videoProfile: ConnectVideoProfile,
+	/** over the internet through PSN (see Holepunch), host is not used then */
+	val remote: Boolean = false
 ): Parcelable
 
 private class ChiakiNative
@@ -85,7 +87,11 @@ private class ChiakiNative
 		@JvmStatic external fun quitReasonToString(value: Int): String
 		@JvmStatic external fun quitReasonIsError(value: Int): Boolean
 		@JvmStatic external fun videoProfilePreset(resolutionPreset: Int, fpsPreset: Int, codec: Codec): ConnectVideoProfile
-		@JvmStatic external fun sessionCreate(result: CreateResult, connectInfo: ConnectInfo, logFile: String?, logVerbose: Boolean, javaSession: Session)
+		@JvmStatic external fun sessionCreate(result: CreateResult, connectInfo: ConnectInfo, logFile: String?, logVerbose: Boolean, javaSession: Session, holepunch: Long, psnAccountId: ByteArray?)
+		@JvmStatic external fun setCaBundle(path: String)
+		@JvmStatic external fun holepunchConnect(result: CreateResult, token: String, logFile: String?, wake: Boolean)
+		@JvmStatic external fun holepunchCancel()
+		@JvmStatic external fun holepunchFree(ptr: Long)
 		@JvmStatic external fun sessionFree(ptr: Long)
 		@JvmStatic external fun sessionStart(ptr: Long): Int
 		@JvmStatic external fun sessionStop(ptr: Long): Int
@@ -320,7 +326,42 @@ data class RumbleEvent(val left: UByte, val right: UByte): Event()
 
 class CreateError(val errorCode: ErrorCode): Exception("Failed to create a native object: $errorCode")
 
-class Session(connectInfo: ConnectInfo, logFile: String?, logVerbose: Boolean)
+/**
+ * Remote Play over the internet: Sony's servers wake the PS5 and introduce the two sides,
+ * the stream itself then runs directly between them like at home.
+ */
+object Holepunch
+{
+	/** PEM file with the roots that libchiaki's HTTPS trusts */
+	fun setCaBundle(path: String) = ChiakiNative.setCaBundle(path)
+
+	/**
+	 * Blocks (many seconds) until the control connection to the account's PS5 is through.
+	 * The handle belongs to exactly one [Session], or to [free].
+	 */
+	fun connect(token: String, logFile: String?): Long = connect(token, logFile, true)
+
+	/** [connect] up to where the PS5 would be woken: whether PSN lets this account and this network in. Leaves the PS5 alone. */
+	fun check(token: String, logFile: String?) { connect(token, logFile, false) }
+
+	private fun connect(token: String, logFile: String?, wake: Boolean): Long
+	{
+		val result = ChiakiNative.CreateResult(0, 0)
+		ChiakiNative.holepunchConnect(result, token, logFile, wake)
+		val errorCode = ErrorCode(result.errorCode)
+		if(!errorCode.isSuccess)
+			throw CreateError(errorCode)
+		return result.ptr
+	}
+
+	/** Makes a running [connect] throw soon */
+	fun cancel() = ChiakiNative.holepunchCancel()
+
+	fun free(handle: Long) = ChiakiNative.holepunchFree(handle)
+}
+
+/** holepunch: a handle of [Holepunch.connect] that this session takes over, with the 8 bytes of the PSN account id */
+class Session(connectInfo: ConnectInfo, logFile: String?, logVerbose: Boolean, holepunch: Long = 0, psnAccountId: ByteArray? = null)
 {
 	interface EventCallback
 	{
@@ -333,7 +374,7 @@ class Session(connectInfo: ConnectInfo, logFile: String?, logVerbose: Boolean)
 	init
 	{
 		val result = ChiakiNative.CreateResult(0, 0)
-		ChiakiNative.sessionCreate(result, connectInfo, logFile, logVerbose, this)
+		ChiakiNative.sessionCreate(result, connectInfo, logFile, logVerbose, this, holepunch, psnAccountId)
 		val errorCode = ErrorCode(result.errorCode)
 		if(!errorCode.isSuccess)
 			throw CreateError(errorCode)

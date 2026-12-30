@@ -47,7 +47,7 @@ class LoginActivity : ComponentActivity()
 	{
 		super.onCreate(savedInstanceState)
 		// where the page really is: a password goes in here, the bar must not claim Sony for any page
-		var page by mutableStateOf(Uri.parse(Psn.loginUrl))
+		var page by mutableStateOf(Uri.parse(Psn.loginUrl(Store(this).psnDuid)))
 		setContent {
 			Column(Modifier.fillMaxSize().background(Palette.background))
 			{

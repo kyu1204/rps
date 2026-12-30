@@ -55,8 +55,10 @@ import kotlinx.coroutines.launch
 enum class Power { CHECKING, ON, STANDBY, OFFLINE }
 
 @Composable
-fun HomeScreen(store: Store, console: Console, streamError: Pair<String, String?>?, onDismissError: () -> Unit, onPlay: () -> Unit, onSettings: () -> Unit)
+fun HomeScreen(store: Store, console: Console, streamError: Pair<String, String?>?, onDismissError: () -> Unit, onPlay: () -> Unit, onPlayRemote: () -> Unit, onSettings: () -> Unit)
 {
+	// signed in for connections over the internet: a PS5 that isn't on this network can still be reached through PSN
+	val remote = remember { store.psnRefreshToken != null }
 	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
 	var power by remember { mutableStateOf(Power.CHECKING) }
@@ -96,6 +98,22 @@ fun HomeScreen(store: Store, console: Console, streamError: Pair<String, String?
 		}
 	}
 
+	fun search()
+	{
+		scope.launch {
+			// the address may have changed (DHCP), look for the same console again
+			power = Power.CHECKING
+			val found = Discovery.scan(context).firstOrNull { it.hostId == console.hostId }
+			if(found != null && found.ip != host)
+			{
+				store.console = Console(console.name, found.ip, console.hostId, console.registKey, console.rpKey)
+				host = found.ip
+			}
+			else if(found == null)
+				power = Power.OFFLINE
+		}
+	}
+
 	fun primary()
 	{
 		when(power)
@@ -118,18 +136,8 @@ fun HomeScreen(store: Store, console: Console, streamError: Pair<String, String?
 				}
 				waking = false
 			}
-			Power.OFFLINE, Power.CHECKING -> scope.launch {
-				// the address may have changed (DHCP), look for the same console again
-				power = Power.CHECKING
-				val found = Discovery.scan(context).firstOrNull { it.hostId == console.hostId }
-				if(found != null && found.ip != host)
-				{
-					store.console = Console(console.name, found.ip, console.hostId, console.registKey, console.rpKey)
-					host = found.ip
-				}
-				else if(found == null)
-					power = Power.OFFLINE
-			}
+			Power.OFFLINE -> if(remote) onPlayRemote() else search()
+			Power.CHECKING -> search()
 		}
 	}
 
@@ -147,12 +155,13 @@ fun HomeScreen(store: Store, console: Console, streamError: Pair<String, String?
 			{
 				Row(Modifier.padding(horizontal = 48.dp, vertical = 36.dp), horizontalArrangement = Arrangement.spacedBy(48.dp), verticalAlignment = Alignment.CenterVertically)
 				{
-					val photoAlpha by animateFloatAsState(when(power) { Power.STANDBY -> 0.78f; Power.OFFLINE -> 0.45f; else -> 1f }, label = "photo")
+					val gone = power == Power.OFFLINE && !remote
+					val photoAlpha by animateFloatAsState(when { power == Power.STANDBY -> 0.78f; gone -> 0.45f; else -> 1f }, label = "photo")
 					Image(
 						painterResource(R.drawable.ps5), "PS5",
 						Modifier.size(160.dp, 348.dp).alpha(photoAlpha),
 						contentScale = ContentScale.Fit,
-						colorFilter = if(power == Power.OFFLINE) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null)
+						colorFilter = if(gone) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null)
 					Column(Modifier.weight(1f))
 					{
 						Text(console.name, Type.largeTitle.copy(fontSize = 54.sp, lineHeight = 60.sp), maxLines = 1)
@@ -161,6 +170,7 @@ fun HomeScreen(store: Store, console: Console, streamError: Pair<String, String?
 							waking -> Triple(Palette.orange, R.string.home_waking, R.string.home_waking_detail)
 							power == Power.ON -> Triple(Palette.green, R.string.power_on, R.string.home_on_detail)
 							power == Power.STANDBY -> Triple(Palette.orange, R.string.power_standby, R.string.home_standby_detail)
+							power == Power.OFFLINE && remote -> Triple(Palette.blue, R.string.home_away, R.string.home_away_detail)
 							power == Power.OFFLINE -> Triple(Palette.gray, R.string.home_offline, R.string.home_offline_detail)
 							else -> Triple(Palette.gray, R.string.checking, R.string.home_checking_detail)
 						}
@@ -178,20 +188,26 @@ fun HomeScreen(store: Store, console: Console, streamError: Pair<String, String?
 							SmallChip("${store.fps}fps")
 							SmallChip(when(quality) { Quality.BEST -> stringResource(R.string.home_quality_best); Quality.BALANCED -> stringResource(R.string.quality_balanced); Quality.SAVER -> stringResource(R.string.quality_saver); null -> "${store.bitrate / 1000}Mbps" })
 						}
-						PrimaryButton(
-							text = stringResource(when
-							{
-								waking -> R.string.home_waking
-								power == Power.ON -> R.string.home_play
-								power == Power.STANDBY -> R.string.home_wake_play
-								power == Power.OFFLINE -> R.string.search_again
-								else -> R.string.checking
-							}),
-							onClick = ::primary,
-							modifier = Modifier.padding(top = 32.dp).width(300.dp),
-							icon = when(power) { Power.OFFLINE -> Icons.refresh; else -> Icons.play },
-							loading = waking || power == Power.CHECKING,
-							height = 66.dp)
+						Row(Modifier.padding(top = 32.dp), horizontalArrangement = Arrangement.spacedBy(12.dp))
+						{
+							PrimaryButton(
+								text = stringResource(when
+								{
+									waking -> R.string.home_waking
+									power == Power.ON -> R.string.home_play
+									power == Power.STANDBY -> R.string.home_wake_play
+									power == Power.OFFLINE && remote -> R.string.home_play_remote
+									power == Power.OFFLINE -> R.string.search_again
+									else -> R.string.checking
+								}),
+								onClick = ::primary,
+								modifier = Modifier.width(300.dp),
+								icon = if(power == Power.OFFLINE && !remote) Icons.refresh else Icons.play,
+								loading = waking || power == Power.CHECKING,
+								height = 66.dp)
+							if(power == Power.OFFLINE && remote)
+								GlassButton(stringResource(R.string.search_again), ::search, icon = Icons.refresh, height = 66.dp)
+						}
 					}
 				}
 			}

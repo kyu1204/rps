@@ -20,7 +20,10 @@
     <string name="home_on_detail">Ready to play.</string>
     <string name="home_standby_detail">Press to wake the PS5 and connect.</string>
     <string name="home_offline">Not found</string>
-    <string name="home_offline_detail">Check the PS5\'s power and network connection.</string>
+    <string name="home_offline_detail">Check the PS5\'s power and network connection. Away from home? Turn on Play over the internet in Settings › PS5.</string>
+    <string name="home_away">Not on this network</string>
+    <string name="home_away_detail">You can still play over the internet.</string>
+    <string name="home_play_remote">Play over the internet</string>
     <string name="home_checking_detail">Checking the PS5\'s status.</string>
     <string name="home_quality_best">Best quality</string>
     <string name="home_play">Play</string>
@@ -102,6 +105,9 @@
     <string name="settings_name">Name</string>
     <string name="settings_ip">IP address</string>
     <string name="settings_console_id">Console ID</string>
+    <string name="settings_remote">Play over the internet</string>
+    <string name="settings_remote_footer">Play away from home. Sony\'s servers wake your PS5 and introduce it to this Quest, the game then streams directly between the two. While this is on, a sign-in token is kept on this Quest. Turning it off deletes the token.</string>
+    <string name="settings_remote_account">Sign in with the PlayStation account this PS5 is linked with.</string>
     <string name="settings_unlink_footer">To link again, you\'ll need a new code from the PS5.</string>
     <string name="settings_unlink">Unlink this PS5</string>
     <string name="settings_unlink_confirm">Unlink %1$s?</string>
@@ -131,7 +137,7 @@
     <string name="signin_title">Sign in with PlayStation</string>
     <string name="signin_text">Linking securely with your PS5 needs a one-time account check. You sign in on Sony\'s own page.</string>
     <string name="signin_no_password">This app never sees or stores your password</string>
-    <string name="signin_account_id">Only your account ID is kept on this device</string>
+    <string name="signin_account_id">Only your account ID and a sign-in token are kept, on this device</string>
     <string name="signin_unlink">You can unlink anytime in Settings</string>
     <string name="signin_button">Sign in with Sony</string>
     <string name="find_searching">Looking for your PS5</string>
@@ -171,6 +177,7 @@
     <!-- VR -->
     <string name="vr_connecting">Connecting to %1$s</string>
     <string name="vr_connecting_detail">This usually takes 2 to 3 seconds.</string>
+    <string name="vr_connecting_remote_detail">Over the internet. Waking the PS5 can take up to a minute.</string>
     <string name="vr_immersive">Immersive</string>
     <string name="vr_end">End</string>
     <string name="vr_hint_title">Point at the screen and push the stick</string>
@@ -179,6 +186,8 @@
 
     <!-- stream -->
     <string name="stream_error_create">Couldn\'t start the stream.</string>
+    <string name="stream_error_remote">Couldn\'t reach your PS5 over the internet. The PS5 may be off or offline, or this network doesn\'t allow a direct connection.</string>
+    <string name="stream_error_remote_signin">Your PlayStation sign-in has expired. In Settings › PS5, turn Play over the internet off and on again.</string>
     <string name="stream_error_login_pin">Your PS5 asks for a login passcode, which RPS can\'t enter yet. Turn off the passcode on the PS5 and try again.</string>
     <string name="stream_quit_in_use">The PS5 is still closing the last connection, or another device is using Remote Play. Try again in a moment.</string>
     <string name="stream_quit_refused">Couldn\'t connect to the PS5. Make sure it\'s on and Remote Play is enabled.</string>

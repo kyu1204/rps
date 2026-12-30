@@ -9,9 +9,11 @@
 #include <chiaki/session.h>
 #include <chiaki/discoveryservice.h>
 #include <chiaki/regist.h>
+#include <chiaki/remote/holepunch.h>
 
 #include <stdlib.h>
 #include <string.h>
+#include <pthread.h>
 
 #include "haptics.h"
 #include <linux/in.h>
@@ -224,8 +226,151 @@ static void android_chiaki_haptics_frame(uint8_t *buf, size_t buf_size, void *us
 	android_chiaki_event_cb(&event, session);
 }
 
-JNIEXPORT void JNICALL JNI_FCN(sessionCreate)(JNIEnv *env, jobject obj, jobject result, jobject connect_info_obj, jstring log_file_str, jboolean log_verbose, jobject java_session)
+/** libchiaki's HTTPS (curl + OpenSSL) can't read Android's root store, the app writes the system roots into one PEM file */
+JNIEXPORT void JNICALL JNI_FCN(setCaBundle)(JNIEnv *env, jobject obj, jstring path_str)
 {
+	const char *path = E->GetStringUTFChars(env, path_str, NULL);
+	setenv("SSL_CERT_FILE", path, 1);
+	E->ReleaseStringUTFChars(env, path_str, path);
+}
+
+// the holepunch session keeps its log until the stream session that took it is freed, one at a time
+static ChiakiLog holepunch_log;
+static bool holepunch_log_open;
+// the connection holepunchConnect is making, so that holepunchCancel can end its waits from another thread
+static pthread_mutex_t holepunch_mutex = PTHREAD_MUTEX_INITIALIZER;
+static ChiakiHolepunchSession holepunch_connecting;
+static bool holepunch_cancel;
+
+/**
+ * Remote Play over the internet, the part before the stream session: PSN session, wake the PS5,
+ * punch the hole for the control connection. Blocks for many seconds.
+ * The handle in result.ptr goes to sessionCreate or holepunchFree.
+ * wake false: only what doesn't reach the PS5 (its entry at PSN, the PSN session, this side's addresses), no handle.
+ */
+JNIEXPORT void JNICALL JNI_FCN(holepunchConnect)(JNIEnv *env, jobject obj, jobject result, jstring token_str, jstring log_file_str, jboolean wake)
+{
+	if(holepunch_log_open)
+		android_chiaki_file_log_fini(&holepunch_log);
+	const char *log_file = log_file_str ? E->GetStringUTFChars(env, log_file_str, NULL) : NULL;
+	android_chiaki_file_log_init(&holepunch_log, CHIAKI_LOG_ALL & ~CHIAKI_LOG_VERBOSE, log_file);
+	holepunch_log_open = true;
+	if(log_file)
+		E->ReleaseStringUTFChars(env, log_file_str, log_file);
+	ChiakiLog *log = &holepunch_log;
+	pthread_mutex_lock(&holepunch_mutex);
+	holepunch_cancel = false;
+	pthread_mutex_unlock(&holepunch_mutex);
+
+	const char *token = E->GetStringUTFChars(env, token_str, NULL);
+	ChiakiHolepunchSession session = NULL;
+	ChiakiHolepunchDeviceInfo *devices = NULL;
+	size_t devices_count = 0;
+	ChiakiErrorCode err = chiaki_holepunch_list_devices(token, CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS5, &devices, &devices_count, log);
+	if(err != CHIAKI_ERR_SUCCESS)
+	{
+		CHIAKI_LOGE(log, "Holepunch: listing the account's PS5s failed");
+		goto beach;
+	}
+	// ponytail: the first PS5 of the account with Remote Play on; match the linked console once someone has two
+	const ChiakiHolepunchDeviceInfo *device = NULL;
+	for(size_t i = 0; i < devices_count; i++)
+	{
+		CHIAKI_LOGI(log, "Holepunch: PS5 %zu of %zu, Remote Play %s", i + 1, devices_count, devices[i].remoteplay_enabled ? "on" : "off");
+		if(!device && devices[i].remoteplay_enabled)
+			device = &devices[i];
+	}
+	if(!device)
+	{
+		CHIAKI_LOGE(log, "Holepunch: the account has no PS5 with Remote Play on");
+		err = CHIAKI_ERR_HOST_DOWN;
+		goto beach;
+	}
+
+	session = chiaki_holepunch_session_init(token, log);
+	if(!session)
+	{
+		err = CHIAKI_ERR_MEMORY;
+		goto beach;
+	}
+	pthread_mutex_lock(&holepunch_mutex);
+	holepunch_connecting = session;
+	if(holepunch_cancel) // asked for while the PS5s were listed
+		chiaki_holepunch_main_thread_cancel(session, false);
+	pthread_mutex_unlock(&holepunch_mutex);
+	const char *stage = "UPnP";
+	err = chiaki_holepunch_upnp_discover(session);
+	if(err == CHIAKI_ERR_SUCCESS)
+	{
+		stage = "PSN session";
+		err = chiaki_holepunch_session_create(session);
+	}
+	if(err == CHIAKI_ERR_SUCCESS)
+	{
+		stage = "offer";
+		err = holepunch_session_create_offer(session);
+	}
+	if(err == CHIAKI_ERR_SUCCESS && !wake)
+	{
+		CHIAKI_LOGI(log, "Holepunch: PSN and this network are fine, stopping before the PS5 is woken");
+		pthread_mutex_lock(&holepunch_mutex);
+		holepunch_connecting = NULL;
+		pthread_mutex_unlock(&holepunch_mutex);
+		chiaki_holepunch_session_fini(session);
+		session = NULL;
+		goto beach;
+	}
+	if(err == CHIAKI_ERR_SUCCESS)
+	{
+		stage = "waking the PS5";
+		err = chiaki_holepunch_session_start(session, device->device_uid, CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS5);
+	}
+	if(err == CHIAKI_ERR_SUCCESS)
+	{
+		stage = "control hole";
+		err = chiaki_holepunch_session_punch_hole(session, CHIAKI_HOLEPUNCH_PORT_TYPE_CTRL);
+	}
+	pthread_mutex_lock(&holepunch_mutex);
+	holepunch_connecting = NULL;
+	pthread_mutex_unlock(&holepunch_mutex);
+	if(err != CHIAKI_ERR_SUCCESS)
+	{
+		CHIAKI_LOGE(log, "Holepunch: failed at %s: %s", stage, chiaki_error_string(err));
+		chiaki_holepunch_session_fini(session);
+		session = NULL;
+	}
+	else
+		CHIAKI_LOGI(log, "Holepunch: control connection is through");
+
+beach:
+	if(devices)
+		chiaki_holepunch_free_device_list(&devices);
+	E->ReleaseStringUTFChars(env, token_str, token);
+	jclass result_class = E->GetObjectClass(env, result);
+	E->SetIntField(env, result, E->GetFieldID(env, result_class, "errorCode", "I"), (jint)err);
+	E->SetLongField(env, result, E->GetFieldID(env, result_class, "ptr", "J"), (jlong)session);
+}
+
+/** Makes a holepunchConnect that is running return soon, with CHIAKI_ERR_CANCELED */
+JNIEXPORT void JNICALL JNI_FCN(holepunchCancel)(JNIEnv *env, jobject obj)
+{
+	pthread_mutex_lock(&holepunch_mutex);
+	holepunch_cancel = true;
+	if(holepunch_connecting)
+		chiaki_holepunch_main_thread_cancel(holepunch_connecting, false);
+	pthread_mutex_unlock(&holepunch_mutex);
+}
+
+JNIEXPORT void JNICALL JNI_FCN(holepunchFree)(JNIEnv *env, jobject obj, jlong ptr)
+{
+	if(ptr)
+		chiaki_holepunch_session_fini((ChiakiHolepunchSession)ptr);
+}
+
+/** holepunch: 0 at home, else the handle of holepunchConnect, which this call takes over whatever it returns */
+JNIEXPORT void JNICALL JNI_FCN(sessionCreate)(JNIEnv *env, jobject obj, jobject result, jobject connect_info_obj, jstring log_file_str, jboolean log_verbose, jobject java_session, jlong holepunch, jbyteArray psn_account_id_array)
+{
+	bool holepunch_taken = false; // by chiaki_session_init, which ends it even when it fails
 	AndroidChiakiSession *session = NULL;
 	ChiakiLog *log = malloc(sizeof(ChiakiLog));
 	const char *log_file = log_file_str ? E->GetStringUTFChars(env, log_file_str, NULL) : NULL;
@@ -248,6 +393,17 @@ JNIEXPORT void JNICALL JNI_FCN(sessionCreate)(JNIEnv *env, jobject obj, jobject 
 
 	ChiakiConnectInfo connect_info = { 0 };
 	connect_info.ps5 = ps5;
+	connect_info.holepunch_session = (ChiakiHolepunchSession)holepunch;
+	if(holepunch)
+	{
+		if(!psn_account_id_array || E->GetArrayLength(env, psn_account_id_array) != sizeof(connect_info.psn_account_id))
+		{
+			CHIAKI_LOGE(log, "PSN account id passed from Java has invalid length");
+			err = CHIAKI_ERR_INVALID_DATA;
+			goto beach;
+		}
+		E->GetByteArrayRegion(env, psn_account_id_array, 0, sizeof(connect_info.psn_account_id), (jbyte *)connect_info.psn_account_id);
+	}
 
 	const char *str_borrow = E->GetStringUTFChars(env, host_string, NULL);
 	connect_info.host = host_str = strdup(str_borrow);
@@ -322,6 +478,7 @@ JNIEXPORT void JNICALL JNI_FCN(sessionCreate)(JNIEnv *env, jobject obj, jobject 
 
 	android_chiaki_audio_decoder_set_cb(&session->audio_decoder, android_chiaki_audio_output_settings, android_chiaki_audio_output_frame, session->audio_output);
 
+	holepunch_taken = true;
 	err = chiaki_session_init(&session->session, &connect_info, log);
 	if(err != CHIAKI_ERR_SUCCESS)
 	{
@@ -376,6 +533,8 @@ JNIEXPORT void JNICALL JNI_FCN(sessionCreate)(JNIEnv *env, jobject obj, jobject 
 	chiaki_session_set_haptics_sink(&session->session, &haptics_sink);
 
 beach:
+	if(holepunch && !holepunch_taken)
+		chiaki_holepunch_session_fini((ChiakiHolepunchSession)holepunch);
 	if(!session && log)
 	{
 		android_chiaki_file_log_fini(log);
