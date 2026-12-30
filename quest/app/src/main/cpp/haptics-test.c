@@ -29,27 +29,43 @@ static int push(HapticsRumble *h, const uint8_t *buf, int frames, uint8_t *level
 int main(void)
 {
 	HapticsRumble h = { 0 };
-	uint8_t silent[120], loud[120], faint[120], hit[120], level = 99;
+	uint8_t silent[120], loud[120], faint[120], hit[120], hum[120], bump[120], level = 99;
 	fill(silent, 0, 0);
 	fill(loud, 32767, -32768);
 	fill(faint, 0, 300); // 600 after doubling: the background texture, under the threshold
 	fill(hit, 0, 1000); // 2000: a hit, 7/255 at 1x
+	fill(hum, 1500, 0); // 3000: an engine, for as long as the drive
+	fill(bump, 4000, 0); // 8000: the kerb during that drive
 
 	// silence never touches the motors
 	assert(push(&h, silent, 9, &level) == 0);
-	// a full scale buzz: one update per 30 ms, at full strength
-	assert(push(&h, loud, 2, &level) == 0);
-	assert(push(&h, loud, 1, &level) == 1 && level == 255);
-	// noise under the threshold is silence: the motors get one stop, then nothing
-	assert(push(&h, faint, 3, &level) == 1 && level == 0);
-	assert(push(&h, faint, 6, &level) == 0);
-	// a hit gets the gain
-	assert(push(&h, hit, 3, &level) == 1 && level == 39);
+	// noise under the threshold neither
+	assert(push(&h, faint, 9, &level) == 0);
+	// a hit gets the gain, one update per 30 ms
+	h = (HapticsRumble){ 0 };
+	assert(push(&h, hit, 2, &level) == 0);
+	assert(push(&h, hit, 1, &level) == 1 && level == 39);
 	// one hit frame in three counts a third, under the threshold: the motors stop
 	push(&h, hit, 1, &level);
 	assert(push(&h, silent, 2, &level) == 1 && level == 0);
 	// an odd sized frame is ignored
 	assert(!haptics_rumble_frame(&h, loud, 2, &level));
+
+	// a full scale buzz starts at full strength
+	h = (HapticsRumble){ 0 };
+	assert(push(&h, loud, 3, &level) == 1 && level == 255);
+
+	// a hum that stays: felt when it starts, gone within a second, and then the motors are left alone
+	h = (HapticsRumble){ 0 };
+	assert(push(&h, hum, 3, &level) == 1 && level == 58);
+	push(&h, hum, 96, &level);
+	assert(level == 0 && !h.on);
+	assert(push(&h, hum, 300, &level) == 0);
+	// a bump during it comes through, about as strong as it is above the hum
+	assert(push(&h, bump, 3, &level) == 1 && level > 90 && level < 100);
+	// after a few seconds without it the hum is new again
+	push(&h, silent, 300, &level);
+	assert(push(&h, hum, 3, &level) == 1 && level > 50);
 
 	printf("haptics ok\n");
 	return 0;

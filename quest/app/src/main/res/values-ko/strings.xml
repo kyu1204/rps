@@ -94,7 +94,7 @@
     <string name="settings_battery">배터리 %1$d%%</string>
     <string name="settings_bluetooth">블루투스 설정 열기</string>
     <string name="settings_rumble">진동</string>
-    <string name="settings_rumble_footer">PS5의 햅틱 피드백을 DualSense의 진동으로 바꿔 줍니다. 다음 세션부터 적용됩니다.</string>
+    <string name="settings_rumble_footer">PS5의 햅틱 피드백을 DualSense의 진동으로 바꿔 줍니다. 엔진 소리처럼 계속 이어지는 진동은 서서히 줄어듭니다. 다음 세션부터 적용됩니다.</string>
     <string name="rumble_off">끔</string>
     <string name="rumble_light">약하게</string>
     <string name="rumble_normal">보통</string>

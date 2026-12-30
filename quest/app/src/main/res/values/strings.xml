@@ -95,7 +95,7 @@
     <string name="settings_battery">Battery %1$d%%</string>
     <string name="settings_bluetooth">Open Bluetooth settings</string>
     <string name="settings_rumble">Vibration</string>
-    <string name="settings_rumble_footer">The PS5\'s haptic feedback, played as rumble on the DualSense. Applies from the next session.</string>
+    <string name="settings_rumble_footer">The PS5\'s haptic feedback, played as rumble on the DualSense. Vibration that goes on and on, like an engine, fades out. Applies from the next session.</string>
     <string name="rumble_off">Off</string>
     <string name="rumble_light">Light</string>
     <string name="rumble_normal">Normal</string>

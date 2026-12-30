@@ -11,16 +11,23 @@
 #define HAPTICS_FRAMES_PER_RUMBLE 3 // 10 ms frames, one motor update every 30 ms
 #define HAPTICS_MIN_STRENGTH 768 // the faint texture games keep playing (wind, steps) is only a constant buzz on motors
 #define HAPTICS_GAIN 5 // motors need far more than voice coils: at 1x a hit in Horizon Forbidden West is ~22/255
+#define HAPTICS_USUAL_RISE 4 // a level that stays is usual after ~0.5 s (2^4 motor updates)...
+#define HAPTICS_USUAL_FALL 5 // ...and forgotten ~1 s after it ended
 
 /**
  * PS5 haptics are audio for the DualSense's voice coils (3 kHz stereo PCM, 10 ms per frame). Android can't play that on
  * a Bluetooth DualSense, so like chiaki-ng's rumble haptics (at "Very strong") the loudness becomes motor strength:
  * mean |sample| per frame, averaged over 30 ms.
+ *
+ * Only what is above the usual level plays. A game holds a texture for as long as it lasts (the engine and the road for
+ * a whole drive in GTA): on voice coils a hum under the events, on motors a buzz that tires the hands. So a level that
+ * stays fades out within a second or two, and bumps, hits and changes on top of it still come through.
  */
 typedef struct haptics_rumble_t
 {
 	uint32_t sum;
 	unsigned frames;
+	uint32_t usual; // the level the hands are used to, follows the strength slowly
 	bool on;
 } HapticsRumble;
 
@@ -46,6 +53,12 @@ static inline bool haptics_rumble_frame(HapticsRumble *h, const uint8_t *buf, si
 	strength = h->sum / HAPTICS_FRAMES_PER_RUMBLE;
 	h->sum = 0;
 	h->frames = 0;
+	uint32_t usual = h->usual;
+	if(strength > usual)
+		h->usual += (strength - usual) >> HAPTICS_USUAL_RISE;
+	else
+		h->usual -= (usual - strength) >> HAPTICS_USUAL_FALL;
+	strength = strength > usual ? strength - usual : 0;
 	if(strength < HAPTICS_MIN_STRENGTH)
 		strength = 0;
 	// silence after silence leaves the motors alone, the first silence stops them
