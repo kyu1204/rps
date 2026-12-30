@@ -118,7 +118,8 @@ fun Activity.installStreamDebug(onKey: (android.view.KeyEvent) -> Unit, onVrTap:
  *   adb shell am broadcast -a app.rps.REMOTE                           -> stream through PSN instead of the stored address
  *   adb shell am broadcast -a app.rps.REMOTECHECK                      -> everything before the PS5 is woken, result in events.log
  *   adb shell am broadcast -a app.rps.REMOTEDRY                        -> the whole connection for a minute without a screen (an emulator
- *                                                                         has no OpenXR): WAKES THE PS5, session events in events.log
+ *                                                                         has no OpenXR): WAKES THE PS5, session events in events.log;
+ *                                                                         --ez rest true: 5 s of stream, then the PS5 is sent back to rest mode
  */
 fun Activity.installRemoteDebug(store: Store, onRemote: () -> Unit)
 {
@@ -148,9 +149,22 @@ fun Activity.installRemoteDebug(store: Store, onRemote: () -> Unit)
 						EventLog.add(context, "Remote dry: control connection through")
 						val session = com.metallic.chiaki.lib.Session(store.connectInfo(console, remote = true), File(context.cacheDir, "stream.log").absolutePath, true,
 							handle, android.util.Base64.decode(store.accountId, android.util.Base64.NO_WRAP))
-						session.eventCallback = { EventLog.add(context, "Remote dry: $it") }
+						val connected = java.util.concurrent.CountDownLatch(1)
+						session.eventCallback = {
+							EventLog.add(context, "Remote dry: $it")
+							if(it is com.metallic.chiaki.lib.ConnectedEvent)
+								connected.countDown()
+						}
 						session.start()
-						Thread.sleep(60_000)
+						if(intent.getBooleanExtra("rest", false))
+						{
+							connected.await(50, java.util.concurrent.TimeUnit.SECONDS)
+							Thread.sleep(5_000)
+							EventLog.add(context, "Remote dry: rest mode asked, ${session.gotoBed()}")
+							Thread.sleep(3_000)
+						}
+						else
+							Thread.sleep(60_000)
 						session.stop()
 						session.dispose()
 					}
