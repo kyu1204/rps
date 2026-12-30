@@ -39,94 +39,27 @@ fun Activity.installDebugTools()
 	registerReceiver(receiver, IntentFilter().apply { addAction("app.rps.SHOT"); addAction("app.rps.TAP"); addAction("app.rps.PADHAPTICS") }, Context.RECEIVER_EXPORTED)
 }
 
-/** The last 4 bytes of a Bluetooth output report: CRC32 over the HIDP header (0xA2) and the report. */
-private fun padCrc(report: ByteArray): ByteArray
-{
-	val crc = java.util.zip.CRC32().apply { update(0xA2); update(report, 0, report.size - 4) }.value
-	for(i in 0..3)
-		report[report.size - 4 + i] = (crc shr (8 * i)).toByte()
-	return report
-}
-
 /**
- * DualSense output report 0x32, its haptics over Bluetooth: stereo signed 8 bit samples at 3 kHz, 64 bytes a block.
- * Two layouts are around: chiaki-ng's (also DS5Dongle's, one or two blocks) and SAxense's (one block, longer config).
+ * Debug builds only: PadHaptics without a PS5, a tick every quarter of a second for two seconds on the DualSense.
+ *   adb shell pm grant app.rps android.permission.BLUETOOTH_CONNECT; adb shell am broadcast -a app.rps.PADHAPTICS
  */
-private fun padHapticsReport(seq: Int, counter: Int, samples: ByteArray, saxense: Boolean): ByteArray
-{
-	val head = if(saxense)
-		intArrayOf(0x32, seq shl 4, 0x91, 7, 0xFE, 0, 0, 0, 0, 0xFF, counter, 0x92, 64)
-	else
-		intArrayOf(0x32, seq shl 4, 0x91, 4, 0x66, 48, 48, counter, if(samples.size > 64) 0xD2 else 0x92, 64)
-	val report = ByteArray(142)
-	head.forEachIndexed { i, v -> report[i] = v.toByte() }
-	samples.copyInto(report, head.size)
-	return padCrc(report)
-}
-
-/**
- * Debug builds only: can this headset send a Bluetooth DualSense its haptics through the hidden HID host (sendData)?
- * The kernel driver keeps the pad, and there is no hidraw on the Quest.
- *   adb shell settings put global hidden_api_policy 1; adb shell pm grant app.rps android.permission.BLUETOOTH_CONNECT
- *   adb shell am broadcast -a app.rps.PADHAPTICS  -> three short ticks (chiaki-ng's layout), a second later one long hum (SAxense's),
- *                                                   what the calls returned in events.log
- */
-@android.annotation.SuppressLint("MissingPermission")
 private fun padHapticsProbe(context: Context)
 {
-	val log = { text: String -> EventLog.add(context, "Pad haptics: $text") }
-	// chiaki-ng's test vector for its layout
-	val vector = padHapticsReport(5, 42, ByteArray(128) { (it * 7 + 3).toByte() }, false)
-	log("layout check ${vector.takeLast(4) == listOf(0x3F, 0x5F, 0xFF, 0xE1).map { it.toByte() }}")
-	val asked = runCatching {
-		context.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter.getProfileProxy(context, object : android.bluetooth.BluetoothProfile.ServiceListener
+	// chiaki-ng's test vector for the report
+	val vector = PadHaptics.report(5, 42, ByteArray(PadHaptics.BLOCK) { (it * 7 + 3).toByte() })
+	EventLog.add(context, "Pad haptics: report check ${vector.takeLast(4) == listOf(0x3F, 0x5F, 0xFF, 0xE1).map { it.toByte() }}")
+	var frame = 0
+	val haptics = PadHaptics(context, 1f) { block ->
+		for(i in block.indices step 2)
 		{
-			override fun onServiceConnected(profile: Int, proxy: android.bluetooth.BluetoothProfile)
-			{
-				kotlin.concurrent.thread(name = "pad haptics") {
-					log(runCatching {
-						val pad = proxy.connectedDevices.firstOrNull { it.name?.contains("DualSense") == true }
-							?: error("no DualSense among ${proxy.connectedDevices.map { it.name }}")
-						val sendData = proxy.javaClass.getMethod("sendData", android.bluetooth.BluetoothDevice::class.java, String::class.java)
-						val send = { report: ByteArray -> sendData.invoke(proxy, pad, report.joinToString("") { "%02X".format(it) }) == true }
-						// rumble leaves the pad's actuators in rumble emulation, a state report without those bits gives them back to haptics
-						val state = send(padCrc(ByteArray(78).also { it[0] = 0x31; it[2] = 0x10 }))
-						var seq = 0
-						var counter = 0
-						fun play(ms: Int, hz: Int, saxense: Boolean, on: (Int) -> Boolean): String
-						{
-							val frames = if(saxense) 32 else 64
-							val start = System.nanoTime()
-							var taken = 0
-							var reports = 0
-							while(reports * frames / 3 < ms)
-							{
-								val first = reports * frames
-								val samples = ByteArray(frames * 2) {
-									val frame = first + it / 2
-									if(on(frame / 3)) (100 * kotlin.math.sin(2 * Math.PI * hz * frame / 3000)).toInt().toByte() else 0
-								}
-								if(send(padHapticsReport(seq++, counter, samples, saxense)))
-									taken++
-								counter += frames / 32
-								reports++
-								val wait = start + reports * frames * 1_000_000_000L / 3000 - System.nanoTime()
-								if(wait > 0)
-									Thread.sleep(wait / 1_000_000, (wait % 1_000_000).toInt())
-							}
-							return "$taken of $reports reports taken in ${(System.nanoTime() - start) / 1_000_000} ms"
-						}
-						val ticks = play(750, 200, false) { it % 250 < 100 }
-						Thread.sleep(1000)
-						val hum = play(1000, 100, true) { true }
-						"${proxy.javaClass.simpleName} to ${pad.name}: state report $state, ticks $ticks, hum $hum"
-					}.getOrElse { (it.cause ?: it).toString() })
-				}
-			}
-			override fun onServiceDisconnected(profile: Int) {}
-		}, 4 /* BluetoothProfile.HID_HOST, hidden */)
+			val sample = if(frame / 3 % 250 < 100) (100 * kotlin.math.sin(2 * Math.PI * 200 * frame / 3000)).toInt().toByte() else 0
+			block[i] = sample
+			block[i + 1] = sample
+			frame++
+		}
+		true
 	}
-	log("HID host asked for: ${asked.getOrElse { it }}")
+	Handler(Looper.getMainLooper()).postDelayed({ haptics.stop() }, 2000)
 }
 
 private fun Activity.shot()

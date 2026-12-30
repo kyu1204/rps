@@ -22,6 +22,10 @@ When you play over the internet:
 - To the router your Quest is behind, which RPS asks to open a port (UPnP) where the router supports it.
 - To your PS5, directly over the internet. The game stream does not pass through a server.
 
+## Permissions
+
+- Nearby devices, only when you turn on Settings › Controller › DualSense haptics: RPS sends the PS5's haptic feedback to your DualSense over Bluetooth. It does not look for other devices.
+
 ## Removing it
 
 - Settings › PS5 › Unlink this PS5 removes the PS5 and its keys.

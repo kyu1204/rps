@@ -1,6 +1,8 @@
 package app.rps.ui
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.rememberCoroutineScope
@@ -239,6 +241,9 @@ private fun ControllerSection(store: Store)
 	val gamepad = rememberGamepad()
 	var swap by remember { mutableStateOf(store.swapCrossCircle) }
 	var rumble by remember { mutableStateOf(store.rumble) }
+	var haptics by remember { mutableStateOf(store.padHaptics && context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED) }
+	// ponytail: a refused permission just leaves the toggle off, a pointer to the Quest's app permissions if people get stuck there
+	val askNearby = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { haptics = it; store.padHaptics = it }
 	ListGroup(Modifier.padding(top = 24.dp), header = stringResource(R.string.settings_connected_controller),
 		footer = stringResource(R.string.settings_controller_footer))
 	{
@@ -249,10 +254,21 @@ private fun ControllerSection(store: Store)
 	}
 	ListGroup(Modifier.padding(top = 30.dp), footer = stringResource(R.string.settings_rumble_footer))
 	{
-		ListRow(stringResource(R.string.settings_rumble), divider = false, trailing = {
+		ListRow(stringResource(R.string.settings_rumble), trailing = {
 			SegmentedControl(listOf(R.string.rumble_off, R.string.rumble_light, R.string.rumble_normal, R.string.rumble_strong).map { stringResource(it) }, rumble.ordinal, { i ->
 				rumble = Rumble.entries[i]; store.rumble = rumble
 			}, Modifier.width(380.dp), height = 38.dp)
+		})
+		ListRow(stringResource(R.string.settings_pad_haptics), divider = false, trailing = {
+			Toggle(haptics) {
+				if(it)
+					askNearby.launch(Manifest.permission.BLUETOOTH_CONNECT)
+				else
+				{
+					haptics = false
+					store.padHaptics = false
+				}
+			}
 		})
 	}
 	ListGroup(Modifier.padding(top = 30.dp), footer = stringResource(R.string.settings_swap_footer))

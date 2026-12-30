@@ -67,6 +67,40 @@ int main(void)
 	push(&h, silent, 300, &level);
 	assert(push(&h, hum, 3, &level) == 1 && level > 50);
 
+	// the haptics as they are: 10 ms frames in, blocks of 64 frames out
+	HapticsQueue q = { 0 };
+	int8_t block[128];
+	uint8_t buf[120];
+	fill(buf, 0x1234, -0x1234);
+	haptics_queue_push(&q, buf, 120);
+	haptics_queue_push(&q, buf, 120);
+	assert(!haptics_queue_block(&q, block, sizeof(block))); // 20 ms are not a report yet
+	haptics_queue_push(&q, buf, 120);
+	assert(haptics_queue_block(&q, block, sizeof(block)) && block[0] == 0x12 && block[1] == -0x12 && block[127] == -0x12 && q.size == 52);
+	// what is left goes out with silence behind it, then it ran dry and fills again
+	assert(haptics_queue_block(&q, block, sizeof(block)) && block[51] == -0x12 && block[52] == 0 && block[127] == 0);
+	assert(!haptics_queue_block(&q, block, sizeof(block)) && !q.playing);
+	// silence is sent once, to end what the controller was playing
+	int sent = 0;
+	for(int i = 0; i < 100; i++)
+	{
+		haptics_queue_push(&q, silent, 120);
+		haptics_queue_push(&q, silent, 120);
+		sent += haptics_queue_block(&q, block, sizeof(block));
+	}
+	assert(sent == 1);
+	fill(buf, 0x7fff, -0x8000);
+	haptics_queue_push(&q, buf, 120);
+	haptics_queue_push(&q, buf, 120);
+	haptics_queue_push(&q, buf, 120);
+	for(int i = 0; i < 128 && !block[127]; i++)
+		assert(haptics_queue_block(&q, block, sizeof(block)));
+	assert(block[126] == 127 && block[127] == -128);
+	// nobody reads: the newest stay, never more than 96 ms
+	for(int i = 0; i < 1000; i++)
+		haptics_queue_push(&q, i < 999 ? silent : buf, 120);
+	assert(q.size <= HAPTICS_QUEUE_MAX && q.samples[q.size - 1] == -128 && q.samples[q.size - 61] == 0);
+
 	printf("haptics ok\n");
 	return 0;
 }

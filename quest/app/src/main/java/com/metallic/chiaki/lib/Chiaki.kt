@@ -94,6 +94,7 @@ private class ChiakiNative
 		@JvmStatic external fun sessionFree(ptr: Long)
 		@JvmStatic external fun sessionStart(ptr: Long): Int
 		@JvmStatic external fun sessionStop(ptr: Long): Int
+		@JvmStatic external fun sessionHapticsRead(ptr: Long, block: ByteArray): Boolean
 		@JvmStatic external fun sessionGotoBed(ptr: Long): Int
 		@JvmStatic external fun sessionJoin(ptr: Long): Int
 		@JvmStatic external fun sessionSetSurface(ptr: Long, surface: Surface?)
@@ -380,6 +381,8 @@ class Session(connectInfo: ConnectInfo, logFile: String?, logVerbose: Boolean, h
 
 	fun start() = ErrorCode(ChiakiNative.sessionStart(nativePtr))
 	fun stop() = ErrorCode(ChiakiNative.sessionStop(nativePtr))
+	/** The next block of haptics as they are (PadHaptics), false when there is nothing to send. Asking keeps them from becoming rumble events. */
+	fun hapticsRead(block: ByteArray) = nativePtr != 0L && ChiakiNative.sessionHapticsRead(nativePtr, block)
 	/** Puts the console into rest mode */
 	fun gotoBed() = ErrorCode(ChiakiNative.sessionGotoBed(nativePtr))
 

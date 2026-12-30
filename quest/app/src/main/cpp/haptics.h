@@ -70,4 +70,60 @@ static inline bool haptics_rumble_frame(HapticsRumble *h, const uint8_t *buf, si
 	return true;
 }
 
+#define HAPTICS_QUEUE_PREFILL 132 // 22 ms: just over one report of two blocks, so an effect starts with a full one
+#define HAPTICS_QUEUE_MAX 576 // 96 ms, what is older is dropped: late is worse than missing
+
+/**
+ * The haptics as they are, for a controller that plays them itself (PadHaptics.kt): stereo signed 8 bit at 3 kHz.
+ * They come in bursts from the network and leave as one block per report on a steady clock.
+ */
+typedef struct haptics_queue_t
+{
+	int8_t samples[HAPTICS_QUEUE_MAX];
+	size_t size;
+	bool playing;
+	bool silent; // the last block given out was silence
+} HapticsQueue;
+
+static inline void haptics_queue_push(HapticsQueue *q, const uint8_t *buf, size_t buf_size)
+{
+	size_t count = buf_size / (2 * sizeof(int16_t)) * 2;
+	if(count > HAPTICS_QUEUE_MAX - HAPTICS_QUEUE_PREFILL)
+		return;
+	if(q->size + count > HAPTICS_QUEUE_MAX)
+	{
+		// nobody kept up: start over from the newest
+		memmove(q->samples, q->samples + q->size - HAPTICS_QUEUE_PREFILL, HAPTICS_QUEUE_PREFILL);
+		q->size = HAPTICS_QUEUE_PREFILL;
+	}
+	for(size_t i = 0; i < count; i++)
+	{
+		int16_t sample;
+		memcpy(&sample, buf + i * sizeof(int16_t), sizeof(int16_t));
+		q->samples[q->size++] = (int8_t)(sample / 256);
+	}
+}
+
+/** The next block for a report, the end of the samples filled up with silence. False when there is nothing to send: still filling, ran dry, or silence after silence */
+static inline bool haptics_queue_block(HapticsQueue *q, int8_t *block, size_t size)
+{
+	if(!q->playing && q->size < HAPTICS_QUEUE_PREFILL)
+		return false;
+	q->playing = q->size > 0;
+	if(!q->playing)
+		return false;
+	size_t count = q->size < size ? q->size : size;
+	memcpy(block, q->samples, count);
+	memset(block + count, 0, size - count);
+	q->size -= count;
+	memmove(q->samples, q->samples + count, q->size);
+	bool silent = true;
+	for(size_t i = 0; i < count && silent; i++)
+		silent = !block[i];
+	// the controller is silent without reports, one block of silence ends what it was playing
+	bool known = silent && q->silent;
+	q->silent = silent;
+	return !known;
+}
+
 #endif

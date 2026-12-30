@@ -30,8 +30,9 @@ enum class Quality(val width: Int, val height: Int, val fps: Int, val bitrate: I
 /**
  * How strong the DualSense rumbles: times the level haptics.h makes of the PS5's haptics (hits ~15-94 of 255 at 1x).
  * 1x was too strong in the hands (2026-12-13), so that is STRONG now.
+ * [haptics] is for a DualSense that plays the haptics as they are (PadHaptics), where 1x is what the game sends.
  */
-enum class Rumble(val gain: Float) { OFF(0f), LIGHT(0.2f), NORMAL(0.4f), STRONG(1f) }
+enum class Rumble(val gain: Float, val haptics: Float) { OFF(0f, 0f), LIGHT(0.2f, 0.5f), NORMAL(0.4f, 1f), STRONG(1f, 2f) }
 
 /** What the VR screen looks like, written by xr.c (struct Screen) */
 class ScreenState(val width: Float, val curved: Boolean)
@@ -130,6 +131,11 @@ class Store(context: Context)
 	var swapCrossCircle: Boolean
 		get() = prefs.getBoolean("swap_cross_circle", false)
 		set(value) = prefs.edit().putBoolean("swap_cross_circle", value).apply()
+
+	/** A DualSense on Bluetooth plays the PS5's haptics as they are (PadHaptics), needs the nearby devices permission */
+	var padHaptics: Boolean
+		get() = prefs.getBoolean("pad_haptics", false)
+		set(value) = prefs.edit().putBoolean("pad_haptics", value).apply()
 
 	var rumble: Rumble
 		get() = Rumble.entries.getOrElse(prefs.getInt("rumble", Rumble.NORMAL.ordinal)) { Rumble.NORMAL }

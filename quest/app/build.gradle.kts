@@ -107,6 +107,7 @@ dependencies {
 	implementation(libs.backdrop)
 	implementation(libs.kyant.shapes)
 	implementation(libs.oboe)
+	implementation(libs.hiddenapibypass)
 	implementation(libs.openxr.loader)
 	androidTestImplementation(libs.androidx.test.runner)
 	androidTestImplementation(libs.junit)

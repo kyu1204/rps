@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.CombinedVibration
 import android.os.SystemClock
@@ -44,6 +46,7 @@ class StreamActivity : ComponentActivity()
 
 	private var connectInfo: ConnectInfo? = null
 	private var session: Session? = null
+	private var padHaptics: PadHaptics? = null
 	// between onResume and onPause, where a connection that took its time may still become a session
 	private var wantSession = false
 	private var remoteConnecting = false
@@ -181,6 +184,9 @@ class StreamActivity : ComponentActivity()
 			session.start()
 			surface?.let { session.setSurface(it) }
 			this.session = session
+			val store = Store(this)
+			if(store.padHaptics && store.rumble != Rumble.OFF && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED)
+				padHaptics = PadHaptics(this, store.rumble.haptics) { session.hapticsRead(it) }
 		}
 		catch(e: CreateError)
 		{
@@ -197,6 +203,8 @@ class StreamActivity : ComponentActivity()
 			Holepunch.cancel()
 		}
 		gamepad.device?.vibratorManager?.cancel()
+		padHaptics?.stop()
+		padHaptics = null
 		session?.let {
 			it.stop()
 			it.dispose()
@@ -317,15 +325,19 @@ class StreamActivity : ComponentActivity()
 		val vibrator = gamepad.device?.vibratorManager
 		if(rumbles++ == 0)
 			EventLog.add(this, "First rumble from the PS5 (strength $level x $rumbleGain) to ${gamepad.device?.name ?: "no controller yet"}")
-		if(vibrator == null || rumbleGain == 0f)
+		// the controller is playing the haptics themselves: rumble would take its actuators away from them
+		if(vibrator == null || rumbleGain == 0f || padHaptics?.playing == true)
 			return
 		try
 		{
 			if(amplitude == 0)
 				vibrator.cancel()
 			else
+			{
 				// until the PS5 says otherwise: legacy rumble comes once per change, haptics every 30 ms
 				vibrator.vibrate(CombinedVibration.createParallel(VibrationEffect.createOneShot(5000, amplitude)))
+				padHaptics?.rumbled = true
+			}
 		}
 		catch(e: Exception)
 		{

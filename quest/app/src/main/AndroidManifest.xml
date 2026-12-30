@@ -25,6 +25,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Settings › Controller › DualSense haptics: the PS5's haptics go to the controller through the Bluetooth HID host (PadHaptics) -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- low latency Wi-Fi lock while linking: a dozing radio drops the PS5's answers -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 

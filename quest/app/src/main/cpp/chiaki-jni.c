@@ -7,6 +7,7 @@
 #include <chiaki/common.h>
 #include <chiaki/log.h>
 #include <chiaki/session.h>
+#include <chiaki/time.h>
 #include <chiaki/discoveryservice.h>
 #include <chiaki/regist.h>
 #include <chiaki/remote/holepunch.h>
@@ -140,6 +141,9 @@ typedef struct android_chiaki_session_t
 	jmethodID java_session_event_quit_meth;
 	jmethodID java_session_event_rumble_meth;
 	HapticsRumble haptics; // only touched by the audio receiver thread
+	ChiakiMutex haptics_mutex; // the two below: filled by the audio receiver thread, read by the app's
+	HapticsQueue haptics_queue;
+	uint64_t haptics_read_ms;
 	jfieldID java_controller_state_buttons;
 	jfieldID java_controller_state_l2_state;
 	jfieldID java_controller_state_r2_state;
@@ -212,10 +216,17 @@ static void android_chiaki_event_cb(ChiakiEvent *event, void *user)
 	(*global_vm)->DetachCurrentThread(global_vm);
 }
 
-/** PS5 haptics as rumble events the app already plays, see haptics.h */
+/** PS5 haptics, as they are for who reads them (sessionHapticsRead), otherwise as rumble events the app already plays, see haptics.h */
 static void android_chiaki_haptics_frame(uint8_t *buf, size_t buf_size, void *user)
 {
 	AndroidChiakiSession *session = user;
+	chiaki_mutex_lock(&session->haptics_mutex);
+	bool read = chiaki_time_now_monotonic_ms() - session->haptics_read_ms < 500;
+	if(read)
+		haptics_queue_push(&session->haptics_queue, buf, buf_size);
+	chiaki_mutex_unlock(&session->haptics_mutex);
+	if(read)
+		return;
 	uint8_t level;
 	if(!haptics_rumble_frame(&session->haptics, buf, buf_size, &level))
 		return;
@@ -447,6 +458,7 @@ JNIEXPORT void JNICALL JNI_FCN(sessionCreate)(JNIEnv *env, jobject obj, jobject 
 		goto beach;
 	}
 	memset(session, 0, sizeof(AndroidChiakiSession));
+	chiaki_mutex_init(&session->haptics_mutex, false);
 	session->log = log;
 	err = android_chiaki_video_decoder_init(&session->video_decoder, log, connect_info.video_profile.width, connect_info.video_profile.height,
 			connect_info.ps5 ? connect_info.video_profile.codec : CHIAKI_CODEC_H264);
@@ -478,6 +490,7 @@ JNIEXPORT void JNICALL JNI_FCN(sessionCreate)(JNIEnv *env, jobject obj, jobject 
 		android_chiaki_video_decoder_fini(&session->video_decoder);
 		android_chiaki_audio_decoder_fini(&session->audio_decoder);
 		android_chiaki_audio_output_free(session->audio_output);
+		chiaki_mutex_fini(&session->haptics_mutex);
 		free(session);
 		session = NULL;
 		goto beach;
@@ -545,6 +558,7 @@ JNIEXPORT void JNICALL JNI_FCN(sessionFree)(JNIEnv *env, jobject obj, jlong ptr)
 		return;
 	CHIAKI_LOGI(session->log, "Shutting down JNI Session");
 	chiaki_session_fini(&session->session);
+	chiaki_mutex_fini(&session->haptics_mutex);
 	android_chiaki_video_decoder_fini(&session->video_decoder);
 	android_chiaki_audio_decoder_fini(&session->audio_decoder);
 	android_chiaki_audio_output_free(session->audio_output);
@@ -554,6 +568,26 @@ JNIEXPORT void JNICALL JNI_FCN(sessionFree)(JNIEnv *env, jobject obj, jlong ptr)
 	android_chiaki_file_log_fini(session->log);
 	free(session->log);
 	free(session);
+}
+
+/**
+ * The next block of haptics as they are (stereo signed 8 bit at 3 kHz) for a controller that plays them itself, false when
+ * there is nothing to send. As long as someone asks, at the pace the blocks are played at, no rumble is made of them.
+ */
+JNIEXPORT jboolean JNICALL JNI_FCN(sessionHapticsRead)(JNIEnv *env, jobject obj, jlong ptr, jbyteArray block_array)
+{
+	AndroidChiakiSession *session = (AndroidChiakiSession *)ptr;
+	int8_t block[HAPTICS_QUEUE_MAX];
+	jsize size = E->GetArrayLength(env, block_array);
+	if(!session || size > (jsize)sizeof(block))
+		return JNI_FALSE;
+	chiaki_mutex_lock(&session->haptics_mutex);
+	session->haptics_read_ms = chiaki_time_now_monotonic_ms();
+	bool filled = haptics_queue_block(&session->haptics_queue, block, (size_t)size);
+	chiaki_mutex_unlock(&session->haptics_mutex);
+	if(filled)
+		E->SetByteArrayRegion(env, block_array, 0, size, (const jbyte *)block);
+	return filled;
 }
 
 JNIEXPORT jint JNICALL JNI_FCN(sessionStart)(JNIEnv *env, jobject obj, jlong ptr)
